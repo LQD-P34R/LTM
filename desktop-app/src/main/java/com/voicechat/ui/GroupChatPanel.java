@@ -12,6 +12,8 @@ import java.util.List;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * VoiceLink GroupChatPanel: Khung trò chuyện nhóm phong cách VoiceLink.
@@ -19,6 +21,18 @@ import java.time.format.DateTimeFormatter;
  * vùng cuộn tin nhắn ở giữa, danh sách thành viên ở bên phải và InputComposer ở đáy.</p>
  */
 public final class GroupChatPanel extends JPanel {
+
+    public void bindMembership(Consumer<Boolean> changeMembership) {
+    }
+
+    public void showMembership(boolean joined) {
+    }
+
+    public void setDisplayNames(Map<String, String> names) {
+    }
+
+    public void restoreDraft(String text) {
+    }
 
     public interface ActionCallback {
         void onSendMessage(RoomInfo room, String text);

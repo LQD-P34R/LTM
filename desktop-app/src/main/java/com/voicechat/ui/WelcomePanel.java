@@ -34,9 +34,8 @@ final class WelcomePanel extends JPanel {
         iconPanel.setPreferredSize(new Dimension(460, 66));
         iconPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel icon = new JLabel("\uD83D\uDCAC");
-        icon.setFont(new Font("Segoe UI", Font.PLAIN, 32));
-        icon.setForeground(UiUtils.C_PRIMARY);
+        JLabel icon = new JLabel(new AppIcons(AppIcons.Kind.CHAT, 32, UiUtils.C_PRIMARY_TEXT));
+        icon.setForeground(UiUtils.C_PRIMARY_TEXT);
         iconPanel.add(icon);
         card.add(iconPanel);
         card.add(Box.createVerticalStrut(16));

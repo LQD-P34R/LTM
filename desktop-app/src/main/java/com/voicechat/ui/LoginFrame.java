@@ -1,6 +1,6 @@
 package com.voicechat.ui;
 
-import com.formdev.flatlaf.FlatLightLaf;
+import com.voicechat.integration.DesktopSession;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -14,27 +14,28 @@ import java.awt.event.*;
 public final class LoginFrame extends JFrame {
 
     static {
-        FlatLightLaf.setup();
-        UIManager.put("Button.arc", 999);
         UiUtils.installGlobalTypography();
+        UIManager.put("Button.arc", 999);
     }
 
     // ── Widgets ───────────────────────────────────────────────────
-    private final UiUtils.RoundedTextField tfUsername = new UiUtils.RoundedTextField("Nhập tên người dùng...");
-    private final UiUtils.RoundedTextField tfIp       = new UiUtils.RoundedTextField("Ví dụ: 127.0.0.1");
-    private final UiUtils.RoundedTextField tfPort     = new UiUtils.RoundedTextField("Mặc định: 5000");
-    private final UiUtils.RoundedButton    btnConnect = new UiUtils.RoundedButton(
+    private final UiUtils.RoundedTextField tfUsername     = new UiUtils.RoundedTextField("Nhập tên người dùng...");
+    private final UiUtils.RoundedTextField tfIp           = new UiUtils.RoundedTextField("Ví dụ: 127.0.0.1");
+    private final UiUtils.RoundedTextField tfPort         = new UiUtils.RoundedTextField("Mặc định: 5000");
+    private final JCheckBox                chkGroupServer = new JCheckBox("Chat nhóm qua máy chủ");
+    private final UiUtils.RoundedTextField tfLocalTcp     = new UiUtils.RoundedTextField("Mặc định: 5101");
+    private final UiUtils.RoundedTextField tfLocalUdp     = new UiUtils.RoundedTextField("Mặc định: 6101");
+    private final JCheckBox                chkWaitForPeer = new JCheckBox("Chờ peer kết nối đến");
+    private final UiUtils.RoundedButton    btnConnect     = new UiUtils.RoundedButton(
             "Kết nối / Đăng nhập", UiUtils.C_PRIMARY, UiUtils.C_TEXT_PRIMARY, UiUtils.ARC_MD);
-    private final UiUtils.RoundedButton btnDemo = new UiUtils.RoundedButton(
-            "Xem trước giao diện (Demo UI)", UiUtils.C_SIDEBAR_LIGHT, UiUtils.C_TEXT_PRIMARY, UiUtils.ARC_SM);
-    private final JProgressBar             progress   = new JProgressBar();
-    private final JLabel                   lblError   = new JLabel(" ");
+    private final JProgressBar             progress       = new JProgressBar();
+    private final JLabel                   lblError       = new JLabel(" ");
 
     public LoginFrame() {
         super("VoiceLink P2P — Đăng nhập");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(500, 600);
-        setMinimumSize(new Dimension(460, 560));
+        setSize(520, 720);
+        setMinimumSize(new Dimension(500, 700));
         setLocationRelativeTo(null);
 
         // Nền tổng thể sáng dịu mắt (Slate-50)
@@ -44,13 +45,28 @@ public final class LoginFrame extends JFrame {
         root.add(buildLoginCard());
         setContentPane(root);
 
+        // Đồng bộ trạng thái checkbox và 2 ô IP/Cổng máy chủ
+        chkWaitForPeer.addActionListener(e -> {
+            if (chkWaitForPeer.isSelected()) {
+                chkGroupServer.setSelected(false);
+            }
+            updateRemoteFieldsEnabled();
+        });
+        chkGroupServer.addActionListener(e -> {
+            if (chkGroupServer.isSelected()) {
+                chkWaitForPeer.setSelected(false);
+            }
+            updateRemoteFieldsEnabled();
+        });
+
         // Nhấn Enter trên bất kỳ field nào cũng kích hoạt kết nối
         ActionListener connectAction = e -> attemptConnect();
         tfUsername.addActionListener(connectAction);
         tfIp.addActionListener(connectAction);
         tfPort.addActionListener(connectAction);
+        tfLocalTcp.addActionListener(connectAction);
+        tfLocalUdp.addActionListener(connectAction);
         btnConnect.addActionListener(connectAction);
-        btnDemo.addActionListener(e -> new ChatFrame("Demo User").setVisible(true));
     }
 
     // ── Thẻ Card đăng nhập trung tâm ──────────────────────────────
@@ -58,9 +74,9 @@ public final class LoginFrame extends JFrame {
         UiUtils.RoundedPanel card = new UiUtils.RoundedPanel(
                 UiUtils.ARC_LG, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBorder(new EmptyBorder(32, 40, 32, 40));
-        card.setPreferredSize(new Dimension(420, 530));
-        card.setMaximumSize(new Dimension(420, 530));
+        card.setBorder(new EmptyBorder(26, 34, 24, 34));
+        card.setPreferredSize(new Dimension(450, 650));
+        card.setMaximumSize(new Dimension(450, 650));
 
         // 1. Logo Badge hình tròn
         JPanel logoPanel = new JPanel() {
@@ -76,15 +92,15 @@ public final class LoginFrame extends JFrame {
         };
         logoPanel.setLayout(new GridBagLayout());
         logoPanel.setOpaque(false);
-        logoPanel.setPreferredSize(new Dimension(420, 58));
-        logoPanel.setMaximumSize(new Dimension(420, 58));
+        logoPanel.setPreferredSize(new Dimension(450, 58));
+        logoPanel.setMaximumSize(new Dimension(450, 58));
         logoPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel logoIcon = new JLabel(new AppIcons(AppIcons.Kind.LOGO, 30, Color.WHITE));
         logoPanel.add(logoIcon);
 
         card.add(logoPanel);
-        card.add(Box.createVerticalStrut(12));
+        card.add(Box.createVerticalStrut(10));
 
         // 2. Tiêu đề chính & Tiêu đề phụ
         JLabel titleLbl = new JLabel("VoiceLink P2P", SwingConstants.CENTER);
@@ -99,36 +115,60 @@ public final class LoginFrame extends JFrame {
         subLbl.setForeground(UiUtils.C_TEXT_MUTED);
         subLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
         card.add(subLbl);
-        card.add(Box.createVerticalStrut(24));
+        card.add(Box.createVerticalStrut(18));
 
-        // 3. Các ô nhập liệu
+        // 3. Các ô nhập liệu & cấu hình mạng
         tfUsername.setText("User_A");
         tfIp.setText("127.0.0.1");
         tfPort.setText("5000");
+        tfLocalTcp.setText("5101");
+        tfLocalUdp.setText("6101");
 
-        card.add(buildFieldGroup("Tên người dùng", tfUsername));
+        // Hàng 1: Tên người dùng (1 cột full-width)
+        card.add(buildFieldGroup("Tên người dùng", AppIcons.Kind.USER, tfUsername));
         card.add(Box.createVerticalStrut(12));
-        card.add(buildFieldGroup("Địa chỉ IP peer", tfIp));
-        card.add(Box.createVerticalStrut(12));
-        card.add(buildFieldGroup("Cổng TCP", tfPort));
-        card.add(Box.createVerticalStrut(20));
 
-        // 4. Nút đăng nhập Full-width
+        // Hàng 2: Địa chỉ IP máy chủ / peer | Cổng TCP máy chủ / peer (2 cột bằng nhau tuyệt đối)
+        card.add(buildTwoColumnRow(
+                buildFieldGroup("Địa chỉ IP máy chủ / peer", AppIcons.Kind.HOST, tfIp),
+                buildFieldGroup("Cổng TCP máy chủ / peer", AppIcons.Kind.PORT, tfPort)));
+        card.add(Box.createVerticalStrut(14));
+
+        // Đường kẻ phân cách ngang
+        JPanel separator = new JPanel();
+        separator.setBackground(UiUtils.C_BORDER);
+        separator.setOpaque(true);
+        separator.setPreferredSize(new Dimension(0, 1));
+        separator.setMinimumSize(new Dimension(0, 1));
+        separator.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        separator.setAlignmentX(Component.CENTER_ALIGNMENT);
+        card.add(separator);
+        card.add(Box.createVerticalStrut(12));
+
+        // Hàng 3: Checkbox Chat nhóm qua máy chủ
+        card.add(buildCheckboxRow(chkGroupServer));
+        card.add(Box.createVerticalStrut(10));
+
+        // Hàng 4: TCP máy này | UDP máy này (2 cột bằng nhau tuyệt đối)
+        card.add(buildTwoColumnRow(
+                buildFieldGroup("TCP máy này", AppIcons.Kind.PORT, tfLocalTcp),
+                buildFieldGroup("UDP máy này", AppIcons.Kind.PORT, tfLocalUdp)));
+        card.add(Box.createVerticalStrut(10));
+
+        // Hàng 5: Checkbox Chờ peer kết nối đến
+        card.add(buildCheckboxRow(chkWaitForPeer));
+        card.add(Box.createVerticalStrut(16));
+
+        // Hàng 6: Nút đăng nhập Full-width + tiến trình + lỗi
         btnConnect.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnConnect.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        btnConnect.setPreferredSize(new Dimension(340, 44));
+        btnConnect.setPreferredSize(new Dimension(382, 44));
         card.add(btnConnect);
-        card.add(Box.createVerticalStrut(8));
-        btnDemo.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btnDemo.setPreferredSize(new Dimension(340, 34));
-        btnDemo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        card.add(btnDemo);
-        card.add(Box.createVerticalStrut(6));
+        card.add(Box.createVerticalStrut(10));
 
-        // 5. Thanh tiến trình và thông báo lỗi
         progress.setIndeterminate(true);
         progress.setMaximumSize(new Dimension(Integer.MAX_VALUE, 4));
-        progress.setPreferredSize(new Dimension(340, 4));
+        progress.setPreferredSize(new Dimension(382, 4));
         progress.setAlignmentX(Component.CENTER_ALIGNMENT);
         progress.setVisible(false);
         progress.setBorderPainted(false);
@@ -145,37 +185,64 @@ public final class LoginFrame extends JFrame {
         return card;
     }
 
-    private JPanel buildFieldGroup(String labelText, JTextField field) {
-        JPanel group = new JPanel();
-        group.setLayout(new BoxLayout(group, BoxLayout.Y_AXIS));
+    private JPanel buildTwoColumnRow(JPanel left, JPanel right) {
+        JPanel row = new JPanel(new GridLayout(1, 2, 12, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.CENTER_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+        row.add(left);
+        row.add(right);
+        return row;
+    }
+
+    private JPanel buildCheckboxRow(JCheckBox checkBox) {
+        checkBox.setOpaque(false);
+        checkBox.setFocusPainted(false);
+        checkBox.setFont(UiTheme.REGULAR_FONT.deriveFont(13f));
+        checkBox.setForeground(UiUtils.C_TEXT_PRIMARY);
+        checkBox.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        checkBox.setBorder(new EmptyBorder(0, 0, 0, 0));
+
+        JPanel row = new JPanel(new BorderLayout());
+        row.setOpaque(false);
+        row.setAlignmentX(Component.CENTER_ALIGNMENT);
+        row.add(checkBox, BorderLayout.WEST);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(24, checkBox.getPreferredSize().height)));
+        return row;
+    }
+
+    private JPanel buildFieldGroup(String labelText, AppIcons.Kind fieldIcon, JTextField field) {
+        JPanel group = new JPanel(new BorderLayout(0, 5));
         group.setOpaque(false);
         group.setAlignmentX(Component.CENTER_ALIGNMENT);
-        group.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
 
-        AppIcons.Kind fieldIcon = labelText.contains("Tên") ? AppIcons.Kind.USER
-                : labelText.contains("IP") ? AppIcons.Kind.HOST : AppIcons.Kind.PORT;
         JLabel lbl = new JLabel(labelText, new AppIcons(fieldIcon, 14, UiUtils.C_TEXT_MUTED), SwingConstants.LEFT);
         lbl.setFont(UiUtils.F_SMALL_BOLD);
         lbl.setForeground(UiUtils.C_TEXT_PRIMARY);
-        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-        group.add(lbl);
-        group.add(Box.createVerticalStrut(5));
+        group.add(lbl, BorderLayout.NORTH);
 
-        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setPreferredSize(new Dimension(10, 40));
+        field.setMinimumSize(new Dimension(10, 40));
         field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        field.setPreferredSize(new Dimension(340, 40));
-        group.add(field);
+        group.add(field, BorderLayout.CENTER);
 
+        group.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         return group;
+    }
+
+    private void updateRemoteFieldsEnabled() {
+        boolean remoteEditable = tfUsername.isEnabled() && !chkWaitForPeer.isSelected();
+        tfIp.setEnabled(remoteEditable);
+        tfPort.setEnabled(remoteEditable);
     }
 
     // ── Logic kết nối ─────────────────────────────────────────────
     private void attemptConnect() {
         showError("");
 
-        String username = tfUsername.getText().trim();
-        String ip       = tfIp.getText().trim();
-        String portStr  = tfPort.getText().trim();
+        String username    = tfUsername.getText().trim();
+        String ip          = tfIp.getText().trim();
+        boolean waitForPeer = chkWaitForPeer.isSelected();
 
         // Validate username
         if (username.isEmpty()) {
@@ -189,33 +256,66 @@ public final class LoginFrame extends JFrame {
             return;
         }
 
-        // Validate IP
-        if (!ip.matches("^[\\w.:\\-]+$")) {
-            showError("Địa chỉ IP không hợp lệ.");
-            tfIp.requestFocusInWindow();
-            return;
+        // Validate remote IP & TCP port when connecting to peer or group server
+        int remoteTcp = 0;
+        if (!waitForPeer) {
+            if (!ip.matches("^[\\w.:\\-]+$")) {
+                showError("Địa chỉ IP không hợp lệ.");
+                tfIp.requestFocusInWindow();
+                return;
+            }
+            Integer parsedRemotePort = parsePort(tfPort, "Cổng TCP máy chủ / peer");
+            if (parsedRemotePort == null) return;
+            remoteTcp = parsedRemotePort;
         }
 
-        // Validate port
-        int port;
+        // Validate local TCP & UDP ports
+        Integer localTcp = parsePort(tfLocalTcp, "TCP máy này");
+        if (localTcp == null) return;
+
+        Integer localUdp = parsePort(tfLocalUdp, "UDP máy này");
+        if (localUdp == null) return;
+
+        setFormEnabled(false);
+        progress.setVisible(true);
         try {
-            port = Integer.parseInt(portStr);
-            if (port < 1 || port > 65535) throw new NumberFormatException();
-        } catch (NumberFormatException ex) {
-            showError("Cổng phải là số nguyên từ 1 đến 65535.");
-            tfPort.requestFocusInWindow();
-            return;
+            DesktopSession session = new DesktopSession(username);
+            session.open(localTcp, localUdp, waitForPeer, ip, remoteTcp,
+                    () -> {
+                        progress.setVisible(false);
+                        dispose();
+                    },
+                    error -> {
+                        progress.setVisible(false);
+                        setFormEnabled(true);
+                        showError("Không thể kết nối: " + error.getMessage());
+                    });
+        } catch (RuntimeException ex) {
+            progress.setVisible(false);
+            setFormEnabled(true);
+            showError("Không thể khởi tạo: " + ex.getMessage());
         }
+    }
 
-        // LoginFrame currently has no backend callback contract; do not report a
-        // connection or open the chat until AppCoordinator supplies its result.
-        showError("Chưa có callback kết nối từ backend. Dữ liệu đã được kiểm tra.");
+    private Integer parsePort(JTextField field, String fieldLabel) {
+        try {
+            int port = Integer.parseInt(field.getText().trim());
+            if (port < 1 || port > 65535) throw new NumberFormatException();
+            return port;
+        } catch (NumberFormatException ex) {
+            showError(fieldLabel + " phải là số nguyên từ 1 đến 65535.");
+            field.requestFocusInWindow();
+            return null;
+        }
     }
 
     private void setFormEnabled(boolean enabled) {
         tfUsername.setEnabled(enabled);
-        tfIp.setEnabled(enabled);
-        tfPort.setEnabled(enabled);
+        tfLocalTcp.setEnabled(enabled);
+        tfLocalUdp.setEnabled(enabled);
+        chkGroupServer.setEnabled(enabled);
+        chkWaitForPeer.setEnabled(enabled);
+        updateRemoteFieldsEnabled();
         btnConnect.setEnabled(enabled);
     }
 

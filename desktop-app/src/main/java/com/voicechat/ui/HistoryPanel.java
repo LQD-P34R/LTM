@@ -32,7 +32,7 @@ public final class HistoryPanel extends JPanel {
         JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0)); columns.setOpaque(false);
         columns.add(buildCallsCard()); columns.add(buildMessagesCard());
         add(columns, BorderLayout.CENTER);
-        fillSampleCalls();
+        // Danh sách cuộc gọi trống ban đầu khi chạy thật
         search.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e){ refreshMessages(); }
             public void removeUpdate(DocumentEvent e){ refreshMessages(); }
@@ -111,12 +111,7 @@ public final class HistoryPanel extends JPanel {
         scroll.getViewport().setOpaque(false); scroll.setOpaque(false);
     }
 
-    private void fillSampleCalls() {
-        addCall("Quốc Bảo", "Cuộc gọi đi", "Hôm nay, 10:42", "12:34", AppIcons.Kind.ARROW_OUT, UiUtils.C_PRIMARY_TEXT);
-        addCall("Thu Hà", "Cuộc gọi đến", "Hôm qua, 20:16", "08:21", AppIcons.Kind.ARROW_IN, UiUtils.C_PRIMARY_TEXT);
-        addCall("Lan Phương", "Cuộc gọi nhỡ", "Hôm qua, 18:03", "", AppIcons.Kind.ARROW_MISSED, UiUtils.C_DANGER);
-        addCall("Đức Anh", "Cuộc gọi đi", "20/11, 14:50", "03:18", AppIcons.Kind.ARROW_OUT, UiUtils.C_PRIMARY_TEXT);
-    }
+    private void fillSampleCalls() { /* Đã tắt dữ liệu mẫu */ }
     private void addCall(String name, String type, String time, String duration, AppIcons.Kind icon, Color color) {
         UiUtils.RoundedPanel item = new UiUtils.RoundedPanel(12, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
         item.setLayout(new BorderLayout(10, 0)); item.setBorder(new EmptyBorder(14, 14, 14, 14));
@@ -146,10 +141,6 @@ public final class HistoryPanel extends JPanel {
         callsList.removeAll(); fillSampleCallsFiltered(); callsList.revalidate(); callsList.repaint();
     }
     private void fillSampleCallsFiltered() {
-        if (callFilter.equals("Tất cả") || callFilter.equals("Cuộc gọi đi")) addCall("Quốc Bảo", "Cuộc gọi đi", "Hôm nay, 10:42", "12:34", AppIcons.Kind.ARROW_OUT, UiUtils.C_PRIMARY_TEXT);
-        if (callFilter.equals("Tất cả") || callFilter.equals("Cuộc gọi đến")) addCall("Thu Hà", "Cuộc gọi đến", "Hôm qua, 20:16", "08:21", AppIcons.Kind.ARROW_IN, UiUtils.C_PRIMARY_TEXT);
-        if (callFilter.equals("Tất cả") || callFilter.equals("Cuộc gọi nhỡ")) addCall("Lan Phương", "Cuộc gọi nhỡ", "Hôm qua, 18:03", "", AppIcons.Kind.ARROW_MISSED, UiUtils.C_DANGER);
-        if (callFilter.equals("Tất cả") || callFilter.equals("Cuộc gọi đi")) addCall("Đức Anh", "Cuộc gọi đi", "20/11, 14:50", "03:18", AppIcons.Kind.ARROW_OUT, UiUtils.C_PRIMARY_TEXT);
     }
 
     public void loadHistory(List<ChatMessage> messages) {
@@ -164,7 +155,9 @@ public final class HistoryPanel extends JPanel {
             item.add(new UiUtils.AvatarBadge(msg.senderId(), 38, false, false, true), BorderLayout.WEST);
             JPanel text = new JPanel(); text.setOpaque(false); text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
             JLabel who = new JLabel(msg.senderId()); who.setFont(UiUtils.F_BODY_BOLD); who.setForeground(UiUtils.C_TEXT_PRIMARY);
+            who.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
             JLabel preview = new JLabel(msg.text()); preview.setFont(UiUtils.F_SMALL); preview.setForeground(UiUtils.C_TEXT_MUTED);
+            preview.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
             JLabel date = new JLabel(DT_FMT.format(msg.sentAt())); date.setFont(UiUtils.F_SMALL); date.setForeground(UiUtils.C_TEXT_HINT);
             text.add(who); text.add(Box.createVerticalStrut(3)); text.add(preview); text.add(Box.createVerticalStrut(3)); text.add(date);
             item.add(text, BorderLayout.CENTER); item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -179,4 +172,28 @@ public final class HistoryPanel extends JPanel {
     }
     public void clearHistory() { loadHistory(List.of()); }
     public int getRowCount() { return allMessages.size(); }
+    public void addCallRecord(String peerName, String direction, String duration) {
+        SwingUtilities.invokeLater(() -> {
+            JPanel card = new UiUtils.RoundedPanel(12, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
+            card.setLayout(new BorderLayout(12, 0));
+            card.setBorder(new EmptyBorder(10, 14, 10, 14));
+            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+            card.add(new UiUtils.AvatarBadge(peerName, 36, false, true, true), BorderLayout.WEST);
+            JPanel mid = new JPanel(); mid.setOpaque(false); mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
+            JLabel nameLbl = new JLabel(peerName); nameLbl.setFont(UiUtils.F_HEADING); nameLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
+            nameLbl.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+            JLabel dirLbl = new JLabel(direction); dirLbl.setFont(UiUtils.F_SMALL); dirLbl.setForeground(UiUtils.C_PRIMARY_TEXT);
+            dirLbl.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+            mid.add(nameLbl); mid.add(dirLbl); card.add(mid, BorderLayout.CENTER);
+            JPanel right = new JPanel(); right.setOpaque(false); right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
+            String timeStr = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            JLabel timeLbl = new JLabel("Hôm nay, " + timeStr); timeLbl.setFont(UiUtils.F_SMALL); timeLbl.setForeground(UiUtils.C_TEXT_MUTED);
+            JLabel durLbl = new JLabel(duration); durLbl.setFont(UiUtils.F_SMALL); durLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
+            right.add(timeLbl); right.add(durLbl); card.add(right, BorderLayout.EAST);
+            callsList.add(card, 0);
+            callsList.add(Box.createVerticalStrut(8), 1);
+            callsList.revalidate();
+            callsList.repaint();
+        });
+    }
 }

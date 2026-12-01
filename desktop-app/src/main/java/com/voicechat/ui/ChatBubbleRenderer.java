@@ -43,12 +43,18 @@ public final class ChatBubbleRenderer extends JPanel {
         sender = new JLabel(msg.senderId());
         sender.setFont(UiUtils.F_SMALL_BOLD);
         sender.setForeground(UiUtils.C_TEXT_PRIMARY);
+        sender.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
         if (!mine) {
             sender.setBorder(new EmptyBorder(0, 0, 4, 0));
             bubble.add(sender, BorderLayout.NORTH);
         }
 
-        content = new JTextArea(msg.text() == null ? "" : msg.text().trim());
+        content = new JTextArea(msg.text() == null ? "" : msg.text().trim()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                UiUtils.paintWithAntiAliasing(g, super::paintComponent);
+            }
+        };
         content.setFont(UiUtils.F_BODY);
         content.setForeground(mine ? Color.WHITE : UiUtils.C_TEXT_PRIMARY);
         content.setOpaque(false);
@@ -58,10 +64,12 @@ public final class ChatBubbleRenderer extends JPanel {
         content.setBorder(new EmptyBorder(0, 0, 4, 0));
         content.setLineWrap(true);
         content.setWrapStyleWord(true);
+        content.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
 
         timestamp = new JLabel(TIME_FMT.format(msg.sentAt()), SwingConstants.LEFT);
         timestamp.setFont(UiTheme.REGULAR_FONT.deriveFont(11f));
         timestamp.setForeground(mine ? new Color(255,251,242,220) : UiUtils.C_TEXT_MUTED);
+        timestamp.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
 
         JPanel body = new JPanel(new BorderLayout());
         body.setOpaque(false);
@@ -104,9 +112,12 @@ public final class ChatBubbleRenderer extends JPanel {
 
         int maxTextWidth = Math.max(60, maxBubbleWidth - padWidth - (!mine ? 36 : 0));
         String[] lines = content.getText().split("\\R", -1);
-        int widestLine = timeMetrics.stringWidth(timestamp.getText()) + 8;
+        int widestLine = Math.max(timeMetrics.stringWidth(timestamp.getText()),
+                UiUtils.measureTextWidth(timestamp.getFont(), timestamp.getText())) + 8;
         for (String line : lines) {
-            widestLine = Math.max(widestLine, metrics.stringWidth(line) + 8);
+            int lineWidth = Math.max(metrics.stringWidth(line),
+                    UiUtils.measureTextWidth(content.getFont(), line)) + 8;
+            widestLine = Math.max(widestLine, lineWidth);
         }
 
         int textWidth = Math.min(maxTextWidth, widestLine);
@@ -158,5 +169,8 @@ public final class ChatBubbleRenderer extends JPanel {
                 refreshHeightConstraint(viewport.getWidth());
             }
         });
+    }
+
+    public void fitTo(int available) {
     }
 }

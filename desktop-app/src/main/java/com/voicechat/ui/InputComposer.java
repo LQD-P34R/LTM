@@ -8,7 +8,11 @@ import java.awt.event.*;
 /** Message composer matching the compact desktop chat footer. */
 public final class InputComposer extends JPanel {
     @FunctionalInterface public interface SendListener { void onSend(String text); }
-    private final JTextField inputField = new JTextField();
+    private final JTextField inputField = new JTextField() {
+        @Override protected void paintComponent(Graphics g) {
+            UiUtils.paintWithAntiAliasing(g, super::paintComponent);
+        }
+    };
     private final SendListener sendListener;
 
     public InputComposer(SendListener listener) {

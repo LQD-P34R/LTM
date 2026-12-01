@@ -19,8 +19,8 @@ final class ChatStatusBar extends JPanel {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         left.setOpaque(false);
 
-        JLabel dot = new JLabel("●");
-        dot.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        JLabel dot = new JLabel(statusDotIcon(UiUtils.C_ONLINE, 9));
+        dot.setFont(UiUtils.F_SMALL_BOLD);
         dot.setForeground(UiUtils.C_ONLINE);
         status.setText(username + "  •  Sẵn sàng kết nối P2P");
         status.setFont(UiUtils.F_SMALL);
@@ -42,5 +42,19 @@ final class ChatStatusBar extends JPanel {
 
     void setStatus(String text) {
         status.setText(text);
+    }
+
+    private static Icon statusDotIcon(Color color, int size) {
+        return new Icon() {
+            @Override public int getIconWidth() { return size; }
+            @Override public int getIconHeight() { return size; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                UiUtils.enableAntiAliasing(g2);
+                g2.setColor(color);
+                g2.fillOval(x, y, size, size);
+                g2.dispose();
+            }
+        };
     }
 }

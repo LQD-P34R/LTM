@@ -38,7 +38,7 @@ public final class CallPanel extends JPanel {
         add(buildTopBar(), BorderLayout.NORTH); add(buildCenter(), BorderLayout.CENTER);
         controls.setOpaque(false); controls.setBorder(new EmptyBorder(0, 0, 44, 0)); add(controls, BorderLayout.SOUTH);
         mute.addActionListener(e -> toggleMute());
-        speaker.addActionListener(e -> { speakerOn = !speakerOn; speaker.setIcon(new AppIcons(speakerOn ? AppIcons.Kind.SPEAKER : AppIcons.Kind.SPEAKER_OFF, 22, UiUtils.C_TEXT_PRIMARY)); speaker.setToolTipText(speakerOn ? "Tắt loa" : "Bật loa"); });
+        speaker.addActionListener(e -> { speakerOn = !speakerOn; setSpeakerOutputMuted(!speakerOn); speaker.setIcon(new AppIcons(speakerOn ? AppIcons.Kind.SPEAKER : AppIcons.Kind.SPEAKER_OFF, 22, UiUtils.C_TEXT_PRIMARY)); speaker.setToolTipText(speakerOn ? "Tắt loa" : "Bật loa"); });
         hangup.addActionListener(e -> { finish(true); if (listener != null) listener.onReturnToChat(); });
         reject.addActionListener(e -> finish(false));
         accept.addActionListener(e -> { setState(CallState.CONNECTED, currentPeerName); if (listener != null) listener.onCallAccepted(); });
@@ -64,7 +64,7 @@ public final class CallPanel extends JPanel {
         JPanel halo = new JPanel(new GridBagLayout()) {
             @Override protected void paintComponent(Graphics g) {
                 super.paintComponent(g); Graphics2D g2=(Graphics2D)g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                UiUtils.enableAntiAliasing(g2);
                 int d=Math.min(getWidth(),getHeight()); int cx=(getWidth()-d)/2, cy=(getHeight()-d)/2;
                 g2.setStroke(new BasicStroke(2f));
                 g2.setColor(new Color(BLUE.getRed(),BLUE.getGreen(),BLUE.getBlue(),135)); g2.drawOval(cx+4,cy+4,d-8,d-8);
@@ -74,11 +74,11 @@ public final class CallPanel extends JPanel {
         };
         halo.setOpaque(false); halo.setPreferredSize(new Dimension(228,228)); halo.add(avatar);
         title.setFont(UiUtils.F_TITLE_XL); title.setForeground(UiUtils.C_TEXT_PRIMARY); title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        status.setFont(UiUtils.F_BODY); status.setForeground(UiUtils.C_TEXT_MUTED); status.setAlignmentX(Component.CENTER_ALIGNMENT);
-        timer.setFont(new Font("Segoe UI",Font.BOLD,28)); timer.setForeground(UiUtils.C_TEXT_PRIMARY); timer.setAlignmentX(Component.CENTER_ALIGNMENT);
+        status.setFont(UiUtils.F_BODY); status.setForeground(UiUtils.C_TEXT_MUTED); status.setAlignmentX(Component.CENTER_ALIGNMENT); status.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        timer.setFont(UiTheme.SEMIBOLD_FONT.deriveFont(28f)); timer.setForeground(UiUtils.C_TEXT_PRIMARY); timer.setAlignmentX(Component.CENTER_ALIGNMENT);
         JPanel waveform = new JPanel() {
             @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2=(Graphics2D)g.create(); g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                Graphics2D g2=(Graphics2D)g.create(); UiUtils.enableAntiAliasing(g2);
                 g2.setColor(UiUtils.C_PRIMARY_TEXT); int[] heights={10,18,27,15,30,22,34,18,28,13,31,20,12,26,16,30,19,11,24,16,10};
                 int startX=(getWidth()-143)/2;
                 for(int i=0;i<heights.length;i++) g2.fillRoundRect(startX+i*7, (42-heights[i])/2, 3, heights[i], 3, 3); g2.dispose();
@@ -137,4 +137,20 @@ public final class CallPanel extends JPanel {
         status.setText("<html><span style='color:#78666A'>Đang gọi &bull; </span><b style='color:#4A1D22'>"+elapsed+"</b></html>");
     }
     private void finish(boolean ended) { setState(ended?CallState.ENDED:CallState.IDLE, currentPeerName); if(listener!=null) listener.onCallEnded(); }
+
+private void setSpeakerOutputMuted(boolean mutedOutput) {
+    try {
+        for (javax.sound.sampled.Mixer.Info info : javax.sound.sampled.AudioSystem.getMixerInfo()) {
+            javax.sound.sampled.Mixer mixer = javax.sound.sampled.AudioSystem.getMixer(info);
+            for (javax.sound.sampled.Line.Info lineInfo : mixer.getSourceLineInfo()) {
+                if (mixer.isLineSupported(lineInfo)) {
+                    javax.sound.sampled.Line line = mixer.getLine(lineInfo);
+                    if (line.isOpen() && line.isControlSupported(javax.sound.sampled.BooleanControl.Type.MUTE)) {
+                        ((javax.sound.sampled.BooleanControl) line.getControl(javax.sound.sampled.BooleanControl.Type.MUTE)).setValue(mutedOutput);
+                    }
+                }
+            }
+        }
+    } catch (Exception ignored) { }
+}
 }

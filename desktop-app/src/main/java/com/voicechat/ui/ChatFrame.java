@@ -3,7 +3,6 @@ package com.voicechat.ui;
 import com.voicechat.common.model.ChatMessage;
 import com.voicechat.common.model.PeerInfo;
 import com.voicechat.common.model.RoomInfo;
-import com.formdev.flatlaf.FlatLightLaf;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -15,14 +14,13 @@ import java.util.List;
 /**
  * VoiceLink ChatFrame: Cửa sổ làm việc chính của ứng dụng.
  */
-public final class ChatFrame extends JFrame implements SidebarPanel.SelectionListener {
+public final class ChatFrame extends JFrame implements SidebarPanel.SelectionListener, com.voicechat.integration.AppCoordinator.View {
 
     static {
-        FlatLightLaf.setup();
+        UiUtils.installGlobalTypography();
         UIManager.put("Button.arc", 999);
         UIManager.put("Component.arc", 12);
         UIManager.put("TextComponent.arc", 18);
-        UiUtils.installGlobalTypography();
     }
 
     private static final String CARD_WELCOME = "WELCOME";
@@ -77,6 +75,18 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         setContentPane(root);
 
         loadDemoData();
+    }
+
+    private com.voicechat.integration.AppCoordinator app;
+    private com.voicechat.integration.CallCoordinator calls;
+    private IncomingCallDialog incomingDialog;
+
+    public void bindApp(com.voicechat.integration.AppCoordinator app) {
+        this.app = java.util.Objects.requireNonNull(app);
+        this.calls = app.calls();
+        sidebarPanel.setPeers(java.util.List.of());
+        demoRooms.clear();
+        sidebarPanel.setRooms(java.util.List.of());
     }
 
     private JPanel buildWorkspaces() {
@@ -167,6 +177,7 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
                 SwingConstants.CENTER);
         hintLbl.setFont(UiUtils.F_BODY);
         hintLbl.setForeground(UiUtils.C_TEXT_MUTED);
+        hintLbl.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
         hintLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
         card.add(hintLbl);
 
@@ -411,6 +422,7 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     }
 
     private void startPeerCall(PeerInfo peer) {
+        if (calls != null) { calls.requestCall(peer); return; }
         currentCallPeer = peer;
         currentCallRoom = null;
         callPanel.setState(CallPanel.CallState.OUTGOING, peer.username());
@@ -482,6 +494,7 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         return new DirectChatPanel.ActionCallback() {
             @Override
             public void onSendMessage(PeerInfo peer, String text) {
+                if (app != null) { app.sendText(peer.id(), text); return; }
                 ChatMessage msg = new ChatMessage(
                         UUID.randomUUID().toString(),
                         "dm_" + peer.id(),
@@ -533,6 +546,7 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         return new CallPanel.CallListener() {
             @Override
             public void onCallCancelled() {
+                if (calls != null) { calls.endCall(); }
                 navigationRail.setVisible(true);
                 workspaceLayout.show(workspacePanel, CARD_CHAT);
                 cardLayout.show(contentPanel, CARD_WELCOME);
@@ -542,12 +556,13 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
 
             @Override
             public void onCallEnded() {
+                if (calls != null) { calls.endCall(); }
                 ChatFrame.this.onCallEnded();
             }
 
             @Override
             public void onMuteToggled(boolean muted) {
-                // Sẽ kích hoạt voiceGateway.setMuted(muted) khi nối core
+                if (calls != null) { calls.setMuted(muted); }
             }
 
             @Override
@@ -581,9 +596,21 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         }
     }
 
-    public void setPeers(List<PeerInfo> peers) {
-        SwingUtilities.invokeLater(() -> sidebarPanel.setPeers(peers));
+    @Override public void setPeers(List<PeerInfo> peers) {
+        SwingUtilities.invokeLater(() -> {
+            sidebarPanel.setPeers(peers);
+            if (!peers.isEmpty() && directChats.isEmpty()) onPeerSelected(peers.get(0));
+        });
     }
+    @Override public void onMessageSent(ChatMessage m) { onMessageReceived(m); }
+    @Override public void onMessageSendFailed(String p, String t, String r) { JOptionPane.showMessageDialog(this, r); }
+    @Override public void onChatHistory(String p, List<ChatMessage> ms) { if (directChats.containsKey(p)) directChats.get(p).loadHistory(ms); }
+    @Override public void outgoing(PeerInfo p) { historyPanel.addCallRecord(p.username(), "↗ Cuộc gọi đi", "Đang kết nối"); currentCallPeer = p; callPanel.setState(CallPanel.CallState.RINGING, p.username()); showCallWorkspace(); }
+    @Override public void incoming(PeerInfo p, String id) { currentCallPeer = p; incomingDialog = new IncomingCallDialog(this, p.username(), new IncomingCallDialog.ResponseListener() { @Override public void onAccepted() { if (calls != null) calls.accept(id); } @Override public void onRejected() { if (calls != null) calls.reject(id); } }); incomingDialog.setVisible(true); }
+    @Override public void connected(PeerInfo p) { if (incomingDialog == null) historyPanel.addCallRecord(p.username(), "↙ Cuộc gọi đến", "Đã kết nối"); if (incomingDialog != null) incomingDialog.dispose(); currentCallPeer = p; callPanel.setState(CallPanel.CallState.IN_CALL, p.username()); showCallWorkspace(); }
+    @Override public void idle(String m) { if (incomingDialog != null) incomingDialog.dispose(); onCallEnded(); }
+    @Override public void muted(boolean m) { callPanel.setMuteState(m); }
+    @Override public void error(String m) { JOptionPane.showMessageDialog(this, m); }
 
     public void setRooms(List<RoomInfo> rooms) {
         SwingUtilities.invokeLater(() -> sidebarPanel.setRooms(rooms));
@@ -607,6 +634,7 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     }
 
     public void onCallEnded() {
+                if (calls != null) { calls.endCall(); }
         callPanel.setState(CallPanel.CallState.ENDED, callPanel.getCurrentPeerName());
         showCallWorkspace();
     }
@@ -624,6 +652,11 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     }
 
     public static void main(String[] args) {
+        System.setProperty("sun.java2d.dpiaware", "true");
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("swing.aatext", "true");
+        System.setProperty("flatlaf.useSubPixelTextAntialiasing", "false");
+        UiUtils.installGlobalTypography();
         SwingUtilities.invokeLater(() -> {
             ChatFrame frame = new ChatFrame("User_A");
             frame.setVisible(true);

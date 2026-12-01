@@ -17,7 +17,7 @@ enum UiIcon implements Icon {
             p.translate(x,y);
             p.scale(size / 20.0,size / 20.0);
             p.setColor(color);
-            p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            UiUtils.enableAntiAliasing(p);
             p.setStroke(new BasicStroke(1.7f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
             switch (this) {
                 case CHAT -> {

@@ -19,6 +19,15 @@ import java.time.format.DateTimeFormatter;
  */
 public final class DirectChatPanel extends JPanel {
 
+    public void setConnected(boolean contains) {
+    }
+
+    public void setSending(boolean sending) {
+    }
+
+    public void restoreFailedMessage(String text) {
+    }
+
     public interface ActionCallback {
         void onSendMessage(PeerInfo peer, String text);
         void onCallRequested(PeerInfo peer);

@@ -73,7 +73,7 @@ public final class SidebarPanel extends JPanel {
         UiUtils.RoundedButton addBtn = new UiUtils.RoundedButton(
                 "+", UiUtils.C_PRIMARY, UiUtils.C_TEXT_PRIMARY, 14);
         addBtn.setPreferredSize(new Dimension(32, 32));
-        addBtn.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        addBtn.setFont(UiTheme.SEMIBOLD_FONT.deriveFont(16f));
         addBtn.setToolTipText("Tạo nhóm trò chuyện mới");
         addBtn.addActionListener(e -> {
             if (listener != null) listener.onCreateGroupRequested();

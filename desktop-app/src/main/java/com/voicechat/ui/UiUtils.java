@@ -1,7 +1,13 @@
 package com.voicechat.ui;
 
+import com.formdev.flatlaf.FlatLightLaf;
 import java.awt.*;
 import java.awt.event.*;
+import java.awt.font.FontRenderContext;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.FontUIResource;
@@ -98,24 +104,28 @@ public final class UiUtils {
 
     static { installGlobalTypography(); }
 
-    /** Apply Segoe UI to Swing delegates before component instances are created. */
+    /** Apply BeVietnamPro typography and HiDPI text rendering hints across Swing defaults. */
     public static void installGlobalTypography() {
-        UIDefaults defaults = UIManager.getDefaults();
-        java.util.Enumeration<Object> keys = defaults.keys();
-        while (keys.hasMoreElements()) {
-            Object key = keys.nextElement();
-            Object value = defaults.get(key);
-            if (value instanceof Font font) {
-                Font base = font.isBold() ? UiTheme.SEMIBOLD_FONT : UiTheme.REGULAR_FONT;
-                defaults.put(key, new FontUIResource(base.deriveFont(font.getStyle(), (float) font.getSize())));
-            }
+        if (!(UIManager.getLookAndFeel() instanceof FlatLightLaf)) {
+            FlatLightLaf.setup();
         }
-        FontUIResource base = new FontUIResource(UiTheme.REGULAR_FONT.deriveFont(13f));
-        for (String key : new String[]{"defaultFont", "Label.font", "Button.font", "ToggleButton.font",
-                "TextField.font", "TextArea.font", "TextPane.font", "EditorPane.font", "ComboBox.font",
-                "List.font", "Table.font", "TableHeader.font", "Menu.font", "MenuItem.font",
-                "CheckBox.font", "RadioButton.font", "TabbedPane.font", "ToolTip.font", "OptionPane.font"}) {
-            UIManager.put(key, base);
+        UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        UIManager.put(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+
+        UIManager.put("defaultFont", new FontUIResource(UiTheme.REGULAR_FONT.deriveFont(14f)));
+
+        UIDefaults defaults = UIManager.getDefaults();
+        List<Object> keys = Collections.list(defaults.keys());
+        for (Object key : keys) {
+            Object value = defaults.get(key);
+            if (value instanceof FontUIResource font) {
+                boolean isBold = font.isBold()
+                        || font.getFontName().toLowerCase(Locale.ROOT).contains("semibold")
+                        || font.getFontName().toLowerCase(Locale.ROOT).contains("bold");
+                Font base = isBold ? UiTheme.SEMIBOLD_FONT : UiTheme.REGULAR_FONT;
+                int style = font.isItalic() ? Font.ITALIC : Font.PLAIN;
+                UIManager.put(key, new FontUIResource(base.deriveFont(style, font.getSize2D())));
+            }
         }
     }
 
@@ -160,14 +170,33 @@ public final class UiUtils {
         return ("" + c1 + c2).trim().toUpperCase();
     }
 
+    private static final FontRenderContext FRACTIONAL_FRC = new FontRenderContext(null, true, true);
+
     /**
-     * Bật Anti-Aliasing mượt mà cho Graphics2D.
+     * Bật Anti-Aliasing mượt mà và khoảng cách ký tự theo số thực (Fractional Metrics) cho Graphics2D.
      */
     public static void enableAntiAliasing(Graphics2D g2) {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+    }
+
+    /** Vẽ nội dung trên bản sao Graphics2D đã bật đầy đủ Anti-Aliasing và Fractional Metrics. */
+    public static void paintWithAntiAliasing(Graphics g, Consumer<Graphics2D> painter) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        enableAntiAliasing(g2);
+        try {
+            painter.accept(g2);
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    /** Đo chiều rộng chuỗi theo Fractional Metrics để khớp với Graphics2D khi vẽ. */
+    public static int measureTextWidth(Font font, String text) {
+        if (font == null || text == null || text.isEmpty()) return 0;
+        return (int) Math.ceil(font.getStringBounds(text, FRACTIONAL_FRC).getWidth());
     }
 
     /**
@@ -378,8 +407,9 @@ public final class UiUtils {
         public Dimension getPreferredSize() {
             Dimension preferred = super.getPreferredSize();
             FontMetrics metrics = getFontMetrics(getFont());
-            int textWidth = getText() == null ? 0 : metrics.stringWidth(getText());
-            int textHeight = getText() == null || getText().isEmpty() ? 0 : metrics.getHeight();
+            String text = getText();
+            int textWidth = text == null ? 0 : Math.max(metrics.stringWidth(text), measureTextWidth(getFont(), text));
+            int textHeight = text == null || text.isEmpty() ? 0 : metrics.getHeight();
             Icon icon = getIcon();
             int iconWidth = icon == null ? 0 : icon.getIconWidth();
             int iconHeight = icon == null ? 0 : icon.getIconHeight();
@@ -439,7 +469,7 @@ public final class UiUtils {
                 setForeground(isHovered && hoverFg != null ? hoverFg : normalFg);
             }
 
-            super.paintComponent(g);
+            paintWithAntiAliasing(g, super::paintComponent);
         }
     }
 
@@ -472,6 +502,7 @@ public final class UiUtils {
 
             setFont(F_BODY);
             setForeground(C_TEXT_PRIMARY);
+            setDisabledTextColor(C_TEXT_HINT);
             setCaretColor(C_PRIMARY);
             setOpaque(false);
             setBorder(new EmptyBorder(8, 16, 8, 16));
@@ -516,7 +547,8 @@ public final class UiUtils {
             int h = getHeight();
 
             // Tô nền
-            g2.setColor(bgColor != null ? bgColor : Color.WHITE);
+            Color fillBg = !isEnabled() ? C_HOVER_BG : (bgColor != null ? bgColor : Color.WHITE);
+            g2.setColor(fillBg);
             g2.fillRoundRect(1, 1, w - 2, h - 2, arc, arc);
 
             // Vẽ viền
@@ -526,7 +558,7 @@ public final class UiUtils {
 
             g2.dispose();
 
-            super.paintComponent(g);
+            paintWithAntiAliasing(g, super::paintComponent);
 
             // Vẽ placeholder nếu đang trống và chưa có focus
             if (getText().isEmpty() && !isFocusOwner() && placeholder != null && !placeholder.isEmpty()) {
@@ -614,7 +646,7 @@ public final class UiUtils {
 
             g2.dispose();
 
-            super.paintComponent(g);
+            paintWithAntiAliasing(g, super::paintComponent);
 
             if (getPassword().length == 0 && !isFocusOwner() && placeholder != null && !placeholder.isEmpty()) {
                 Graphics2D gp = (Graphics2D) g.create();
@@ -725,7 +757,7 @@ public final class UiUtils {
                 int fontSize = initials.length() > 1
                         ? Math.max((int) (size * 0.38), 10)
                         : Math.max((int) (size * 0.44), 11);
-                g2.setFont(new Font("Segoe UI", Font.BOLD, fontSize));
+                g2.setFont(UiTheme.SEMIBOLD_FONT.deriveFont((float) fontSize));
                 FontMetrics fm = g2.getFontMetrics();
                 int tx = circleX + (size - fm.stringWidth(initials)) / 2;
                 int ty = circleY + (size - fm.getHeight()) / 2 + fm.getAscent();

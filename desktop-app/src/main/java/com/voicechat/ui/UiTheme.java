@@ -1,6 +1,9 @@
 package com.voicechat.ui;
 import java.awt.*;
+import java.awt.font.TextAttribute;
 import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 // Class chỉ chứa static constants
 public final class UiTheme {
   private UiTheme() {}
@@ -9,13 +12,20 @@ public final class UiTheme {
     public static final Font SEMIBOLD_FONT = loadFont("/fonts/BeVietnamPro-SemiBold.ttf", Font.PLAIN);
   private static Font loadFont(String resource, int style) {
     try (InputStream in = UiTheme.class.getResourceAsStream(resource)) {
-      if (in != null) {
+      if (in == null) {
+        System.err.println("[UiTheme] Font resource not found: " + resource + ". Falling back to system font.");
+      } else {
         Font font = Font.createFont(Font.TRUETYPE_FONT, in);
         GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
-        return font.deriveFont(style, 13f);
+        Map<TextAttribute, Object> attrs = new HashMap<>();
+        attrs.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
+        return font.deriveFont(style, 13f).deriveFont(attrs);
       }
-    } catch (Exception ignored) { }
-    return new Font("Segoe UI", style, 13);
+    } catch (Exception ex) {
+      System.err.println("[UiTheme] Failed to load font " + resource + ": " + ex.getMessage());
+      ex.printStackTrace(System.err);
+    }
+    return new Font(Font.SANS_SERIF, style, 13);
   }
 
   // Shared brand colors
@@ -53,7 +63,8 @@ public final class UiTheme {
 
   public static void enableAA(Graphics2D g2) {
     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
     g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
   }
 

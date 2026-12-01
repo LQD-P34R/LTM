@@ -1,21 +1,18 @@
 package com.voicechat;
 
 import com.voicechat.ui.LoginFrame;
-import com.voicechat.ui.UiTheme;
-import com.formdev.flatlaf.FlatLightLaf;
+import com.voicechat.ui.UiUtils;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 
 public final class Main {
     private Main() {}
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            FlatLightLaf.setup();
-            UIManager.put("defaultFont", new javax.swing.plaf.FontUIResource(UiTheme.REGULAR_FONT));
-            UIManager.put("Label.font", new javax.swing.plaf.FontUIResource(UiTheme.REGULAR_FONT));
-            UIManager.put("Button.font", new javax.swing.plaf.FontUIResource(UiTheme.REGULAR_FONT));
-            new LoginFrame().setVisible(true);
-        });
+        System.setProperty("sun.java2d.dpiaware", "true");
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("swing.aatext", "true");
+        System.setProperty("flatlaf.useSubPixelTextAntialiasing", "false");
+        UiUtils.installGlobalTypography();
+        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
     }
 }
