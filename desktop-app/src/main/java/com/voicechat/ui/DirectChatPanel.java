@@ -92,6 +92,7 @@ public final class DirectChatPanel extends JPanel {
         JButton search = new JButton(new AppIcons(AppIcons.Kind.SEARCH,18,UiUtils.C_TEXT_MUTED));
         search.setPreferredSize(new Dimension(36,36)); search.setToolTipText("Tìm trong cuộc trò chuyện");
         search.setBorderPainted(false); search.setContentAreaFilled(false); search.setFocusPainted(false);
+        // Nút gọi thoại P2P tới peer đang mở (mở CallPanel + kết nối âm thanh UDP).
         UiUtils.RoundedButton callBtn = new UiUtils.RoundedButton(
                 "Gọi thoại", UiUtils.C_PRIMARY, UiUtils.C_TEXT_PRIMARY, 12);
         callBtn.setIcon(new AppIcons(AppIcons.Kind.HEADSET, 16, UiUtils.C_TEXT_PRIMARY));

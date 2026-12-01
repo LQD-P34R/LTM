@@ -9,10 +9,9 @@ import java.util.Map;
 
 /** Compact primary navigation rail shared by chat and history workspaces. */
 public final class NavigationRail extends JPanel {
-    public enum Destination { CHAT, CALLS, GROUPS, HISTORY }
+    public enum Destination { CHAT, GROUPS, HISTORY }
     public interface Listener {
         void onNavigate(Destination destination);
-        default void onProfileRequested(String username) { }
     }
 
     private final Listener listener;
@@ -41,7 +40,6 @@ public final class NavigationRail extends JPanel {
         add(Box.createVerticalStrut(14)); add(logo); add(Box.createVerticalStrut(20));
 
         addDestination(Destination.CHAT, AppIcons.Kind.CHAT, "Tin nhắn");
-        addDestination(Destination.CALLS, AppIcons.Kind.PHONE, "Cuộc gọi");
         addDestination(Destination.GROUPS, AppIcons.Kind.GROUP, "Nhóm");
         addDestination(Destination.HISTORY, AppIcons.Kind.HISTORY, "Lịch sử");
         add(Box.createVerticalGlue());
@@ -52,17 +50,8 @@ public final class NavigationRail extends JPanel {
         JPanel account = new JPanel(); account.setOpaque(false); account.setLayout(new BoxLayout(account,BoxLayout.Y_AXIS));
         UiUtils.AvatarBadge avatar = new UiUtils.AvatarBadge(username, 32, false, true, true);
         avatar.setAlignmentX(Component.CENTER_ALIGNMENT); account.add(avatar);
+        // Chỉ hiển thị, không bật hộp thoại hồ sơ khi bấm vào avatar/tên.
         JLabel accountName = new JLabel(username); accountName.setFont(UiUtils.F_SMALL); accountName.setForeground(UiUtils.C_TEXT_MUTED); accountName.setAlignmentX(Component.CENTER_ALIGNMENT); account.add(accountName);
-        account.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        account.setToolTipText("Thông tin tài khoản");
-        account.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { if(listener!=null) listener.onProfileRequested(username); }
-        });
-        java.awt.event.MouseAdapter profileClick=new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { if(listener!=null) listener.onProfileRequested(username); }
-        };
-        avatar.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); avatar.addMouseListener(profileClick);
-        accountName.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); accountName.addMouseListener(profileClick);
         add(account); add(Box.createVerticalStrut(12));
         select(Destination.CHAT);
     }

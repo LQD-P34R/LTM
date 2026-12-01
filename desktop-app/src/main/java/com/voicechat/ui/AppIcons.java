@@ -6,6 +6,8 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 
 /** Antialiased vector icons. Every icon is drawn in a 24 by 24 view box. */
@@ -55,10 +57,23 @@ public final class AppIcons implements Icon {
                 g2.drawRoundRect(17, 11, 5, 8, 2, 2);
             }
             case HANGUP -> {
+                // ống nghe đặt úp ngang (hang-up), vẽ viền trắng nét2.4:
+                // quai vòm lên trên ở giữa, hai đầu loa/mic rũ xuống hai bên.
+                g2.setColor(color == null ? Color.WHITE : color);
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                AffineTransform saved = g2.getTransform();
+                g2.translate(11, 12);
+                g2.rotate(Math.toRadians(135));
+                g2.scale(0.86, 0.86);
+                g2.translate(-11.5, -12.5);
                 Path2D handset = new Path2D.Double();
-                handset.moveTo(3,12); handset.quadTo(12,5,21,12); handset.lineTo(18,17);
-                handset.quadTo(16,18,14,15); handset.quadTo(12,14,10,15);
-                handset.quadTo(8,18,6,17); handset.closePath(); g2.fill(handset);
+                handset.moveTo(5,3); handset.quadTo(2,4,3,8); handset.quadTo(7,17,16,21);
+                handset.quadTo(20,22,21,18); handset.lineTo(17,14); handset.quadTo(16,13,14,16);
+                handset.quadTo(10,14,8,10); handset.quadTo(11,8,10,6); handset.closePath();
+                g2.draw(handset);
+                g2.setTransform(saved);
             }
             case MIC, MIC_OFF -> {
                 g2.drawRoundRect(9, 2, 6, 13, 3, 3); g2.drawArc(5, 5, 14, 15, 180, 180);

@@ -151,7 +151,7 @@ public final class UiUtils {
 
     /**
      * Trích xuất chữ cái viết tắt (Initials) thông minh giống VoiceLink:
-     * "Minh Anh" -> "MA", "Quốc Bảo" -> "QB", "Bạn" -> "BN", "User_A" -> "UA".
+     * "Minh Anh" -> "MA", "Thanh Hải" -> "TH", "Bạn" -> "BN", "User_A" -> "UA".
      */
     public static String getInitials(String name) {
         if (name == null || name.trim().isEmpty()) return "?";

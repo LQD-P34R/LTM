@@ -52,11 +52,8 @@ public final class CallPanel extends JPanel {
         back.setForeground(UiUtils.C_TEXT_MUTED); back.setFont(UiUtils.F_BODY); back.setOpaque(false); back.setContentAreaFilled(false);
         back.setBorderPainted(false); back.setFocusPainted(false); back.addActionListener(e -> { if (listener != null) listener.onReturnToChat(); });
         bar.add(back,BorderLayout.WEST);
-        JPanel connection=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0)); connection.setOpaque(true); connection.setBackground(UiUtils.C_SIDEBAR_LIGHT);
-        connection.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(UiUtils.C_BORDER),new EmptyBorder(5,10,5,10)));
-        JPanel dot=new JPanel(); dot.setPreferredSize(new Dimension(8,8)); dot.setBackground(UiUtils.C_ONLINE); dot.setOpaque(true); connection.add(dot);
-        JLabel label=new JLabel("P2P  •  Chưa kết nối"); label.setFont(UiTheme.REGULAR_FONT.deriveFont(12f)); label.setForeground(UiUtils.C_TEXT_PRIMARY); connection.add(label);
-        connection.setPreferredSize(new Dimension(225,32)); bar.add(connection,BorderLayout.EAST); return bar;
+        // Góc trên bên phải để trống: đã bỏ nhãn "P2P • Chưa kết nối".
+        return bar;
     }
     private JComponent buildCenter() {
         JPanel center = new JPanel(new GridBagLayout()); center.setOpaque(false);
@@ -122,14 +119,18 @@ public final class CallPanel extends JPanel {
         title.setText(name.isEmpty()?"VoiceLink":name); timer.setText("00:00");
         controls.removeAll();
         if(value==CallState.IDLE) title.setText("Cuộc gọi thoại");
-        if(value==CallState.ENDED) status.setText("Cuộc gọi đã kết thúc");
         controls.add(labeledControl(mute,"Tắt mic")); controls.add(labeledControl(speaker,"Tắt loa"));
         controls.add(labeledControl(switchChat,"Chuyển sang chat")); controls.add(labeledControl(hangup,"Kết thúc"));
         timer.setVisible(false);
-        if(value!=CallState.ENDED) {
+        boolean live = value==CallState.CONNECTED || value==CallState.IN_CALL || value==CallState.MUTED;
+        if (live) {
+            // Chỉ đếm giờ khi cuộc gọi đã thực sự được kết nối.
             callTimer=new Timer(1000,e->{callSecs++;updateElapsedStatus();}); callTimer.start();
             updateElapsedStatus();
-        }
+        } else if (value==CallState.ENDED) status.setText("Cuộc gọi đã kết thúc");
+        else if (value==CallState.OUTGOING || value==CallState.RINGING) status.setText("Đang kết nối...");
+        else if (value==CallState.INCOMING) status.setText("Cuộc gọi đến...");
+        else status.setText(""); // IDLE: chưa kết nối nên không hiển thị giờ gọi.
         controls.revalidate(); controls.repaint(); revalidate(); repaint();
     }
     private void updateElapsedStatus() {

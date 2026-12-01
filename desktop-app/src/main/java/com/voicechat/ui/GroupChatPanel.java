@@ -86,7 +86,7 @@ public final class GroupChatPanel extends JPanel {
         nameLbl.setFont(UiUtils.F_HEADING);
         nameLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
 
-        memberCountLbl = new JLabel("5 thành viên  •  3 đang online");
+        memberCountLbl = new JLabel("");
         memberCountLbl.setFont(UiUtils.F_SMALL);
         memberCountLbl.setForeground(UiUtils.C_TEXT_MUTED);
 
@@ -95,17 +95,10 @@ public final class GroupChatPanel extends JPanel {
         left.add(info);
         header.add(left, BorderLayout.WEST);
 
-        // Phải: tìm kiếm và nút gọi nhóm dạng viên thuốc.
+        // Phải: chỉ còn nút tìm kiếm (đã bỏ nút gọi nhóm).
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
 
-        UiUtils.RoundedButton callGroupBtn = new UiUtils.RoundedButton(
-                "Bắt đầu gọi nhóm", UiUtils.C_PRIMARY, UiUtils.C_TEXT_PRIMARY, 12);
-        callGroupBtn.setIcon(new AppIcons(AppIcons.Kind.HEADSET, 16, UiUtils.C_TEXT_PRIMARY));
-        callGroupBtn.setPreferredSize(new Dimension(176, 36));
-        callGroupBtn.setMinimumSize(new Dimension(176, 36));
-        callGroupBtn.setMaximumSize(new Dimension(176, 36));
-        callGroupBtn.addActionListener(e->{if(callback!=null)callback.onGroupCallRequested(room);});
         JButton search=new JButton(new AppIcons(AppIcons.Kind.SEARCH,18,UiUtils.C_TEXT_MUTED));
         search.setPreferredSize(new Dimension(36,36)); search.setToolTipText("Tìm trong cuộc trò chuyện");
         search.setBorderPainted(false); search.setContentAreaFilled(false); search.setFocusPainted(false);
