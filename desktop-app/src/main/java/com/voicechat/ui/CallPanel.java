@@ -34,17 +34,47 @@ public final class CallPanel extends JPanel {
     private final JButton switchChat = control(AppIcons.Kind.CHAT, "Chuyển sang chat", UiUtils.C_CALL_CTRL_BG, UiUtils.C_TEXT_PRIMARY);
 
     public CallPanel(CallListener listener) {
-        this.listener = listener; setLayout(new BorderLayout()); setBackground(NAVY);
-        add(buildTopBar(), BorderLayout.NORTH); add(buildCenter(), BorderLayout.CENTER);
-        controls.setOpaque(false); controls.setBorder(new EmptyBorder(0, 0, 44, 0)); add(controls, BorderLayout.SOUTH);
-        mute.addActionListener(e -> toggleMute());
-        speaker.addActionListener(e -> { speakerOn = !speakerOn; setSpeakerOutputMuted(!speakerOn); speaker.setIcon(new AppIcons(speakerOn ? AppIcons.Kind.SPEAKER : AppIcons.Kind.SPEAKER_OFF, 22, UiUtils.C_TEXT_PRIMARY)); speaker.setToolTipText(speakerOn ? "Tắt loa" : "Bật loa"); });
-        hangup.addActionListener(e -> { finish(true); if (listener != null) listener.onReturnToChat(); });
-        reject.addActionListener(e -> finish(false));
-        accept.addActionListener(e -> { setState(CallState.CONNECTED, currentPeerName); if (listener != null) listener.onCallAccepted(); });
-        switchChat.addActionListener(e->{if(listener!=null)listener.onReturnToChat();});
+        this.listener = listener;
+        initUi();
+    }
+
+    /** Dựng màn hình gọi: thanh trên, vùng trung tâm và hàng nút điều khiển. */
+    private void initUi() {
+        setLayout(new BorderLayout());
+        setBackground(NAVY);
+        add(buildTopBar(), BorderLayout.NORTH);
+        add(buildCenter(), BorderLayout.CENTER);
+        add(buildFooter(), BorderLayout.SOUTH);
+        bindEvents();
         applyState(CallState.IDLE, "");
     }
+
+    /** Hàng nút điều khiển dưới cùng: mic, loa, chuyển chat, kết thúc (viền trong 44px). */
+    private JPanel buildFooter() {
+        controls.setOpaque(false);
+        controls.setBorder(new EmptyBorder(0, 0, 44, 0));
+        return controls;
+    }
+
+    /** Gắn sự kiện cho các nút điều khiển cuộc gọi. */
+    private void bindEvents() {
+        mute.addActionListener(e -> toggleMute());
+        speaker.addActionListener(e -> {
+            speakerOn = !speakerOn;
+            setSpeakerOutputMuted(!speakerOn);
+            speaker.setIcon(new AppIcons(speakerOn ? AppIcons.Kind.SPEAKER : AppIcons.Kind.SPEAKER_OFF,
+                    22, UiUtils.C_TEXT_PRIMARY));
+            speaker.setToolTipText(speakerOn ? "Tắt loa" : "Bật loa");
+        });
+        hangup.addActionListener(e -> { finish(true); if (listener != null) listener.onReturnToChat(); });
+        reject.addActionListener(e -> finish(false));
+        accept.addActionListener(e -> {
+            setState(CallState.CONNECTED, currentPeerName);
+            if (listener != null) listener.onCallAccepted();
+        });
+        switchChat.addActionListener(e -> { if (listener != null) listener.onReturnToChat(); });
+    }
+
     private JPanel buildTopBar() {
         JPanel bar = new JPanel(new BorderLayout()); bar.setOpaque(false); bar.setPreferredSize(new Dimension(0,64));
         bar.setBorder(new EmptyBorder(0, 22, 0, 28));
@@ -112,7 +142,8 @@ public final class CallPanel extends JPanel {
     }
     public void setState(CallState newState, String name) { state=newState; currentPeerName=name==null?"":name; applyState(newState,currentPeerName); }
     public void setMuteState(boolean value) { muted=value; mute.setIcon(new AppIcons(value?AppIcons.Kind.MIC_OFF:AppIcons.Kind.MIC,22,UiUtils.C_TEXT_PRIMARY)); }
-    public CallState getState(){return state;} public String getCurrentPeerName(){return currentPeerName;} public int getCallDurationSeconds(){return callSecs;}
+    /** Tên peer của cuộc gọi hiện tại — ChatFrame dùng để kết thúc đúng cuộc gọi. */
+    public String getCurrentPeerName(){return currentPeerName;}
     private void applyState(CallState value, String name) {
         if(callTimer!=null){callTimer.stop();callTimer=null;} callSecs=0;
         avatar.setName(name.isEmpty()?"VoiceLink":name); avatar.setSpeaking(value==CallState.CONNECTED||value==CallState.IN_CALL||value==CallState.MUTED);

@@ -26,17 +26,30 @@ public final class HistoryPanel extends JPanel {
     private Consumer<String> conversationListener = id -> {};
 
     public HistoryPanel() {
-        setLayout(new BorderLayout(0, 16)); setBackground(UiUtils.C_APP_BG);
+        initUi();
+        bindEvents();
+    }
+
+    /** Dựng giao diện: tiêu đề + 2 cột thẻ (gọi gần đây / tin nhắn gần đây). */
+    private void initUi() {
+        setLayout(new BorderLayout(0, 16));
+        setBackground(UiUtils.C_APP_BG);
         setBorder(new EmptyBorder(20, 24, 20, 24));
         add(buildHeader(), BorderLayout.NORTH);
-        JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0)); columns.setOpaque(false);
-        columns.add(buildCallsCard()); columns.add(buildMessagesCard());
+
+        JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0));
+        columns.setOpaque(false);
+        columns.add(buildCallsCard());
+        columns.add(buildMessagesCard());
         add(columns, BorderLayout.CENTER);
-        // Danh sách cuộc gọi trống ban đầu khi chạy thật
+    }
+
+    /** Gắn sự kiện: gõ trong ô tìm kiếm là lọc lại danh sách tin nhắn ngay. */
+    private void bindEvents() {
         search.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e){ refreshMessages(); }
-            public void removeUpdate(DocumentEvent e){ refreshMessages(); }
-            public void changedUpdate(DocumentEvent e){ refreshMessages(); }
+            public void insertUpdate(DocumentEvent e) { refreshMessages(); }
+            public void removeUpdate(DocumentEvent e) { refreshMessages(); }
+            public void changedUpdate(DocumentEvent e) { refreshMessages(); }
         });
     }
 
@@ -111,36 +124,11 @@ public final class HistoryPanel extends JPanel {
         scroll.getViewport().setOpaque(false); scroll.setOpaque(false);
     }
 
-    private void fillSampleCalls() { /* Đã tắt dữ liệu mẫu */ }
-    private void addCall(String name, String type, String time, String duration, AppIcons.Kind icon, Color color) {
-        UiUtils.RoundedPanel item = new UiUtils.RoundedPanel(12, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
-        item.setLayout(new BorderLayout(10, 0)); item.setBorder(new EmptyBorder(14, 14, 14, 14));
-        UiUtils.AvatarBadge avatar = new UiUtils.AvatarBadge(name, 40, false, false, true); item.add(avatar, BorderLayout.WEST);
-        JPanel info = new JPanel(); info.setOpaque(false); info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-        info.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel who = new JLabel(name); who.setFont(UiUtils.F_BODY_BOLD); who.setForeground(UiUtils.C_TEXT_PRIMARY);
-        who.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JPanel kindLine = new JPanel(); kindLine.setOpaque(false); kindLine.setLayout(new BoxLayout(kindLine, BoxLayout.X_AXIS));
-        kindLine.setAlignmentX(Component.LEFT_ALIGNMENT);
-        kindLine.add(new JLabel(new AppIcons(icon, 14, color))); kindLine.add(Box.createHorizontalStrut(5));
-        JLabel kind = new JLabel(type); kind.setFont(UiUtils.F_SMALL); kind.setForeground(UiUtils.C_TEXT_MUTED);
-        kind.setAlignmentX(Component.LEFT_ALIGNMENT);
-        kindLine.add(kind); info.add(who); info.add(Box.createVerticalStrut(3)); info.add(kindLine);
-        item.add(info, BorderLayout.CENTER);
-        JPanel when = new JPanel(); when.setOpaque(false); when.setLayout(new BoxLayout(when, BoxLayout.Y_AXIS));
-        when.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        JLabel at = new JLabel(time); at.setFont(UiUtils.F_SMALL); at.setForeground(UiUtils.C_TEXT_MUTED);
-        JLabel length = new JLabel(duration); length.setFont(UiUtils.F_SMALL_BOLD); length.setForeground(UiUtils.C_TEXT_PRIMARY);
-        at.setHorizontalAlignment(SwingConstants.RIGHT); at.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        length.setHorizontalAlignment(SwingConstants.RIGHT); length.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        when.add(at); when.add(Box.createVerticalStrut(5)); when.add(length); item.add(when, BorderLayout.EAST);
-        item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
-        callsList.add(item); callsList.add(Box.createVerticalStrut(8));
-    }
+    /** Vẽ lại danh sách cuộc gọi (hiện chỉ có các bản ghi thêm bằng addCallRecord). */
     private void refreshCalls() {
-        callsList.removeAll(); fillSampleCallsFiltered(); callsList.revalidate(); callsList.repaint();
-    }
-    private void fillSampleCallsFiltered() {
+        callsList.removeAll();
+        callsList.revalidate();
+        callsList.repaint();
     }
 
     public void loadHistory(List<ChatMessage> messages) {
@@ -170,9 +158,9 @@ public final class HistoryPanel extends JPanel {
         }
         messagesList.revalidate(); messagesList.repaint();
     }
-    public void clearHistory() { loadHistory(List.of()); }
-    public int getRowCount() { return allMessages.size(); }
-    public void addCallRecord(String peerName, String direction, String duration) {
+
+    /** Thêm một bản ghi cuộc gọi vào đầu danh sách: avatar + hướng (icon vector) + giờ + thời lượng. */
+    public void addCallRecord(String peerName, AppIcons.Kind directionIcon, String direction, String duration) {
         SwingUtilities.invokeLater(() -> {
             JPanel card = new UiUtils.RoundedPanel(12, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
             card.setLayout(new BorderLayout(12, 0));
@@ -182,7 +170,9 @@ public final class HistoryPanel extends JPanel {
             JPanel mid = new JPanel(); mid.setOpaque(false); mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
             JLabel nameLbl = new JLabel(peerName); nameLbl.setFont(UiUtils.F_HEADING); nameLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
             nameLbl.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-            JLabel dirLbl = new JLabel(direction); dirLbl.setFont(UiUtils.F_SMALL); dirLbl.setForeground(UiUtils.C_PRIMARY_TEXT);
+            JLabel dirLbl = new JLabel(direction, new AppIcons(directionIcon, 12, UiUtils.C_PRIMARY_TEXT), SwingConstants.LEFT);
+            dirLbl.setFont(UiUtils.F_SMALL); dirLbl.setForeground(UiUtils.C_PRIMARY_TEXT);
+            dirLbl.setIconTextGap(4);
             dirLbl.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
             mid.add(nameLbl); mid.add(dirLbl); card.add(mid, BorderLayout.CENTER);
             JPanel right = new JPanel(); right.setOpaque(false); right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));

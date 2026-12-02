@@ -54,20 +54,12 @@ public final class UiUtils {
     public static final Color C_PRIMARY_TEXT    = new Color(0x49, 0x6D, 0x86);
     /** Màu xanh pastel cho badge/pill phụ */
     public static final Color C_PRIMARY_LIGHT   = new Color(0xDC, 0xE8, 0xF1);
-    /** Màu nâu rượu đậm cho điểm nhấn thương hiệu. */
-    public static final Color C_PRIMARY_HERO    = new Color(0x4A, 0x1D, 0x22);
 
     // --- Bảng màu trạng thái (Status Colors) ---
     /** Xanh bột cho chấm trạng thái và điểm nhấn nhẹ. */
     public static final Color C_ONLINE          = new Color(0x8D, 0xB4, 0xD2);
-    /** Xanh lá đậm khi Hover nút gọi */
-    public static final Color C_ONLINE_HOVER    = new Color(0x75, 0x9F, 0xBF);
     /** Đỏ: Kết thúc cuộc gọi / Hủy / Nguy hiểm */
     public static final Color C_DANGER          = new Color(0xA8, 0x2A, 0x35);
-    /** Đỏ khi Hover */
-    public static final Color C_DANGER_HOVER    = new Color(0x8F, 0x20, 0x2B);
-    /** Vàng cam: Cảnh báo / Tắt mic (Mute) */
-    public static final Color C_WARNING         = new Color(0xE4, 0xC8, 0x8B);
 
     // --- Bảng màu chữ (Typography Colors) ---
     /** Chữ chính màu nâu rượu đậm, tương phản cao. */
@@ -83,10 +75,8 @@ public final class UiUtils {
     public static final Color C_BUBBLE_INCOMING = new Color(0xDC, 0xE8, 0xF1);
     public static final Color C_BUBBLE_OUTGOING = new Color(0xA8, 0x2A, 0x35);
 
-    // --- Màu Call Dark Mode (Cuộc gọi toàn cảnh) ---
-    public static final Color C_CALL_DARK_BG    = new Color(0xFB, 0xF4, 0xE3);
+    // --- Màu Call (Cuộc gọi toàn cảnh) ---
     public static final Color C_CALL_CTRL_BG    = new Color(0xFF, 0xFB, 0xF2);
-    public static final Color C_CALL_CTRL_HOV   = new Color(0xDC, 0xE8, 0xF1);
 
     // --- Bảng màu Avatar Pastel rực rỡ ---
     public static final Color[] AVATAR_PALETTE = {
@@ -109,8 +99,12 @@ public final class UiUtils {
         if (!(UIManager.getLookAndFeel() instanceof FlatLightLaf)) {
             FlatLightLaf.setup();
         }
-        UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        // RenderingHints toàn cục cho mọi thành phần Swing (UIDefaults đọc được bởi FlatLaf
+        // khi vẽ): anti-aliasing LCD theo chuẩn Windows HiDPI, khoảng cách ký tự theo số thực
+        // (chữ không bị dính/hở do làm tròn nguyên) và chất lượng vẽ tổng thể cao nhất.
+        UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
         UIManager.put(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        UIManager.put(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
 
         UIManager.put("defaultFont", new FontUIResource(UiTheme.REGULAR_FONT.deriveFont(14f)));
 
@@ -174,10 +168,11 @@ public final class UiUtils {
 
     /**
      * Bật Anti-Aliasing mượt mà và khoảng cách ký tự theo số thực (Fractional Metrics) cho Graphics2D.
+     * Dùng LCD HRGB để khớp RenderingHints toàn cục trong installGlobalTypography.
      */
     public static void enableAntiAliasing(Graphics2D g2) {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
         g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
     }
@@ -199,13 +194,6 @@ public final class UiUtils {
         return (int) Math.ceil(font.getStringBounds(text, FRACTIONAL_FRC).getWidth());
     }
 
-    /**
-     * Tương thích ngược với các file hiện tại đang gọi buildAvatarCircle.
-     */
-    public static JPanel buildAvatarCircle(String name, int size, boolean isGroup) {
-        return new AvatarBadge(name, size, isGroup, false, false);
-    }
-
     // =========================================================================
     // 3. CUSTOM SWING COMPONENTS (VẼ BẰNG GRAPHICS2D)
     // =========================================================================
@@ -221,29 +209,12 @@ public final class UiUtils {
         private float borderWidth = 1f;
         private boolean drawShadow = false;
 
-        public RoundedPanel() {
-            this(ARC_LG, C_CARD_BG, C_BORDER, false);
-        }
-
-        public RoundedPanel(int arc) {
-            this(arc, C_CARD_BG, C_BORDER, false);
-        }
-
-        public RoundedPanel(int arc, Color bg) {
-            this(arc, bg, null, false);
-        }
-
         public RoundedPanel(int arc, Color bg, Color borderColor) {
             this(arc, bg, borderColor, false);
         }
 
         public RoundedPanel(int arc, Color bg, Color borderColor, boolean drawShadow) {
             super();
-            init(arc, bg, borderColor, drawShadow);
-        }
-
-        public RoundedPanel(LayoutManager layout, int arc, Color bg, Color borderColor, boolean drawShadow) {
-            super(layout);
             init(arc, bg, borderColor, drawShadow);
         }
 
@@ -263,16 +234,6 @@ public final class UiUtils {
 
         public void setBorderColor(Color border) {
             this.borderColor = border;
-            repaint();
-        }
-
-        public void setArc(int arc) {
-            this.arc = arc;
-            repaint();
-        }
-
-        public void setDrawShadow(boolean shadow) {
-            this.drawShadow = shadow;
             repaint();
         }
 
@@ -327,19 +288,11 @@ public final class UiUtils {
         private boolean isHovered = false;
         private boolean isPressed = false;
 
-        public RoundedButton(String text) {
-            this(text, C_PRIMARY, C_TEXT_LIGHT, ARC_SM);
-        }
-
-        public RoundedButton(String text, Color bg, Color fg) {
-            this(text, bg, fg, ARC_SM);
-        }
-
         public RoundedButton(String text, Color bg, Color fg, int arc) {
             this(text, bg, fg, null, arc);
         }
 
-        public RoundedButton(String text, Color bg, Color fg, Color borderColor, int arc) {
+        private RoundedButton(String text, Color bg, Color fg, Color borderColor, int arc) {
             super(text);
             this.normalBg = bg;
             this.hoverBg = bg != null ? calculateHoverColor(bg) : null;
@@ -386,16 +339,6 @@ public final class UiUtils {
                     repaint();
                 }
             });
-        }
-
-        public void setCustomColors(Color bg, Color hover, Color fg) {
-            this.normalBg = bg;
-            this.hoverBg = hover;
-            this.pressedBg = hover != null ? hover.darker() : null;
-            this.normalFg = fg;
-            this.hoverFg = fg;
-            setForeground(fg);
-            repaint();
         }
 
         public void setBorderColor(Color border) {
@@ -480,21 +423,15 @@ public final class UiUtils {
     public static class RoundedTextField extends JTextField {
         private int arc = ARC_MD;
         private Color normalBorder = C_BORDER;
-        private Color focusBorder = C_BORDER_FOCUS;
         private Color bgColor = C_CARD_BG;
         private Color placeholderColor = C_TEXT_HINT;
         private String placeholder = "";
-        private boolean isFocused = false;
 
         public RoundedTextField(String placeholder) {
             this(placeholder, ARC_MD, C_CARD_BG);
         }
 
-        public RoundedTextField(String placeholder, int arc) {
-            this(placeholder, arc, C_CARD_BG);
-        }
-
-        public RoundedTextField(String placeholder, int arc, Color bg) {
+        private RoundedTextField(String placeholder, int arc, Color bg) {
             super();
             this.placeholder = placeholder;
             this.arc = arc;
@@ -506,31 +443,12 @@ public final class UiUtils {
             setCaretColor(C_PRIMARY);
             setOpaque(false);
             setBorder(new EmptyBorder(8, 16, 8, 16));
-            focusBorder = normalBorder;
 
-            addFocusListener(new FocusAdapter() {
-                @Override
-                public void focusGained(FocusEvent e) {
-                    isFocused = true;
-                    repaint();
-                }
-
-                @Override
-                public void focusLost(FocusEvent e) {
-                    isFocused = false;
-                    repaint();
-                }
+            // Vẽ lại khi đổi focus để ẩn/hiện placeholder ngay lập tức.
+            addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override public void focusGained(java.awt.event.FocusEvent e) { repaint(); }
+                @Override public void focusLost(java.awt.event.FocusEvent e) { repaint(); }
             });
-        }
-
-        public void setPlaceholder(String placeholder) {
-            this.placeholder = placeholder;
-            repaint();
-        }
-
-        public void setNormalBorder(Color border) {
-            this.normalBorder = border;
-            repaint();
         }
 
         public void setBgColor(Color bg) {
@@ -576,93 +494,6 @@ public final class UiUtils {
     }
 
     /**
-     * Ô nhập mật khẩu bo góc mềm mại, kế thừa từ JPasswordField.
-     */
-    public static class RoundedPasswordField extends JPasswordField {
-        private int arc = ARC_MD;
-        private Color normalBorder = C_BORDER;
-        private Color focusBorder = C_BORDER_FOCUS;
-        private Color bgColor = C_CARD_BG;
-        private Color placeholderColor = C_TEXT_HINT;
-        private String placeholder = "";
-        private boolean isFocused = false;
-
-        public RoundedPasswordField(String placeholder) {
-            this(placeholder, ARC_MD, C_CARD_BG);
-        }
-
-        public RoundedPasswordField(String placeholder, int arc, Color bg) {
-            super();
-            this.placeholder = placeholder;
-            this.arc = arc;
-            this.bgColor = bg;
-
-            setFont(F_BODY);
-            setForeground(C_TEXT_PRIMARY);
-            setCaretColor(C_PRIMARY);
-            setOpaque(false);
-            setBorder(new EmptyBorder(10, 14, 10, 14));
-
-            addFocusListener(new FocusAdapter() {
-                @Override
-                public void focusGained(FocusEvent e) {
-                    isFocused = true;
-                    repaint();
-                }
-
-                @Override
-                public void focusLost(FocusEvent e) {
-                    isFocused = false;
-                    repaint();
-                }
-            });
-        }
-
-        public void setPlaceholder(String placeholder) {
-            this.placeholder = placeholder;
-            repaint();
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            enableAntiAliasing(g2);
-
-            int w = getWidth();
-            int h = getHeight();
-
-            g2.setColor(bgColor != null ? bgColor : Color.WHITE);
-            g2.fillRoundRect(1, 1, w - 2, h - 2, arc, arc);
-
-            if (isFocused) {
-                g2.setColor(focusBorder);
-                g2.setStroke(new BasicStroke(1.5f));
-                g2.drawRoundRect(1, 1, w - 3, h - 3, arc, arc);
-            } else {
-                g2.setColor(normalBorder != null ? normalBorder : C_BORDER);
-                g2.setStroke(new BasicStroke(1f));
-                g2.drawRoundRect(1, 1, w - 3, h - 3, arc, arc);
-            }
-
-            g2.dispose();
-
-            paintWithAntiAliasing(g, super::paintComponent);
-
-            if (getPassword().length == 0 && !isFocusOwner() && placeholder != null && !placeholder.isEmpty()) {
-                Graphics2D gp = (Graphics2D) g.create();
-                enableAntiAliasing(gp);
-                gp.setColor(placeholderColor);
-                gp.setFont(getFont());
-                FontMetrics fm = gp.getFontMetrics();
-                Insets insets = getInsets();
-                int textY = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-                gp.drawString(placeholder, insets.left, textY);
-                gp.dispose();
-            }
-        }
-    }
-
-    /**
      * AvatarBadge: Hiển thị hình tròn với chữ cái viết tắt (Initials) hoặc icon nhóm
      * trên nền màu pastel rực rỡ, kèm theo chấm tròn trạng thái (Online/Offline) ở góc dưới phải.
      * Hỗ trợ hiệu ứng phát sáng gợn sóng khi thành viên đang nói (isSpeaking).
@@ -674,14 +505,6 @@ public final class UiUtils {
         private boolean isOnline = false;
         private boolean showStatusBadge = true;
         private boolean isSpeaking = false;
-
-        public AvatarBadge(String name, int size) {
-            this(name, size, false, false, false);
-        }
-
-        public AvatarBadge(String name, int size, boolean isGroup) {
-            this(name, size, isGroup, false, false);
-        }
 
         public AvatarBadge(String name, int size, boolean isGroup, boolean isOnline, boolean showStatusBadge) {
             this.name = name != null ? name : "";

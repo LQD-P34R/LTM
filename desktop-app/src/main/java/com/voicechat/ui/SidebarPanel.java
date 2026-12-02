@@ -44,6 +44,11 @@ public final class SidebarPanel extends JPanel {
 
     public SidebarPanel(SelectionListener listener) {
         this.listener = listener;
+        initUi();
+    }
+
+    /** Dựng thanh bên: thanh tiêu đề + tìm kiếm + tabs lọc ở trên, danh sách cuộn ở giữa. */
+    private void initUi() {
         setLayout(new BorderLayout());
         setBackground(UiUtils.C_CARD_BG);
         setPreferredSize(new Dimension(280, 0));
@@ -53,6 +58,16 @@ public final class SidebarPanel extends JPanel {
 
         add(buildTopBar(),         BorderLayout.NORTH);
         add(buildScrollableList(), BorderLayout.CENTER);
+        bindEvents();
+    }
+
+    /** Gắn sự kiện: gõ trong ô tìm kiếm lọc danh sách bạn bè + nhóm theo thời gian thực. */
+    private void bindEvents() {
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e)  { applyFilter(searchField.getText().trim().toLowerCase()); }
+            @Override public void removeUpdate(DocumentEvent e)  { applyFilter(searchField.getText().trim().toLowerCase()); }
+            @Override public void changedUpdate(DocumentEvent e) { applyFilter(searchField.getText().trim().toLowerCase()); }
+        });
     }
 
     // ── Top bar: Tiêu đề + Nút Tạo nhóm + Search box ──────────────
@@ -91,11 +106,6 @@ public final class SidebarPanel extends JPanel {
         searchField.setFont(UiUtils.F_SMALL);
         searchField.setBgColor(UiUtils.C_BEIGE_FIELD);
         searchField.setPreferredSize(new Dimension(244, 36));
-        searchField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e)  { applyFilter(searchField.getText().trim().toLowerCase()); }
-            @Override public void removeUpdate(DocumentEvent e)  { applyFilter(searchField.getText().trim().toLowerCase()); }
-            @Override public void changedUpdate(DocumentEvent e) { applyFilter(searchField.getText().trim().toLowerCase()); }
-        });
         JLabel searchIcon = new JLabel(new AppIcons(AppIcons.Kind.SEARCH, 15, UiUtils.C_TEXT_MUTED));
         searchIcon.setBorder(new EmptyBorder(0, 10, 0, 6));
         JPanel searchRow = new JPanel(new BorderLayout()); searchRow.setOpaque(false);
@@ -178,18 +188,6 @@ public final class SidebarPanel extends JPanel {
         scroll.getVerticalScrollBar().setUnitIncrement(14);
         scroll.getVerticalScrollBar().setUI(new ThinScrollBarUI());
         return scroll;
-    }
-
-    private JPanel buildSectionHeader(String text) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        p.setBackground(UiUtils.C_CARD_BG);
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
-
-        JLabel l = new JLabel(text);
-        l.setFont(UiUtils.F_SMALL_BOLD);
-        l.setForeground(UiUtils.C_TEXT_MUTED);
-        p.add(l);
-        return p;
     }
 
     // ── Item Peer (Chat 1-1) ──────────────────────────────────────
@@ -321,23 +319,14 @@ public final class SidebarPanel extends JPanel {
         refreshRoomList(currentFilter());
     }
 
-    public void selectPeer(PeerInfo peer) {
-        selectedItem = peer;
-        refreshPeerList(currentFilter());
-        refreshRoomList(currentFilter());
-    }
-
     public PeerInfo findPeer(String id) {
         for (PeerInfo peer : allPeers) if (peer.id().equals(id)) return peer;
         return null;
     }
 
+    /** Chuyển sidebar sang bộ lọc nhóm (dùng khi chọn đích "Nhóm" trên NavigationRail). */
     public void showGroups() {
         filterMode=FilterMode.GROUPS; refreshFilterTabs(); applyFilter(currentFilter());
-    }
-
-    public void showFriends() {
-        filterMode=FilterMode.FRIENDS; refreshFilterTabs(); applyFilter(currentFilter());
     }
 
     // ── Filter logic ──────────────────────────────────────────────

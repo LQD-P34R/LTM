@@ -23,8 +23,17 @@ public final class ChatInfoPanel extends JPanel {
     /** Peer đang xem ở cột info — dùng để render lại khi trạng thái online đổi. */
     private PeerInfo currentUser;
     public ChatInfoPanel(Actions actions) {
-        this.actions=actions; setPreferredSize(new Dimension(280,0)); setMinimumSize(new Dimension(280,0));
-        setBackground(UiUtils.C_CARD_BG); setOpaque(true); setBorder(new MatteBorder(0,1,0,0,UiUtils.C_BORDER));
+        this.actions = actions;
+        initUi();
+    }
+
+    /** Dựng cột info: kích thước cố định 280px, viền trái 1px, mặc định trạng thái rỗng. */
+    private void initUi() {
+        setPreferredSize(new Dimension(280, 0));
+        setMinimumSize(new Dimension(280, 0));
+        setBackground(UiUtils.C_CARD_BG);
+        setOpaque(true);
+        setBorder(new MatteBorder(0, 1, 0, 0, UiUtils.C_BORDER));
         showEmpty();
     }
     public void setConnectedPeers(List<PeerInfo> peers) {

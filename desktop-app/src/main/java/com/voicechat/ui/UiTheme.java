@@ -1,93 +1,73 @@
 package com.voicechat.ui;
-import java.awt.*;
+
+import java.awt.Font;
+import java.awt.GraphicsEnvironment;
 import java.awt.font.TextAttribute;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
-// Class chỉ chứa static constants
-public final class UiTheme {
-  private UiTheme() {}
 
+/**
+ * VoiceLink UiTheme: nạp phông BeVietnamPro và giữ các token thiết kế dùng chung.
+ * <p>Bộ chữ được nạp từ resource qua {@code getResourceAsStream} rồi đăng ký vào
+ * {@link GraphicsEnvironment}; nếu thiếu file (hoặc file hỏng) thì tự động fallback
+ * sang {@code Segoe UI} trên Windows hay {@code SansSerif} trên các hệ điều hành khác —
+ * hai phông đều hiển thị đầy đủ tiếng Việt có dấu, không bao giờ rơi về phông mặc định vỡ.</p>
+ * <p>Mỗi phông mang thuộc tính TextAttribute: KERNING + LIGATURES + TRACKING 1%
+ * để khoảng cách ký tự đều, chữ Việt có dấu tách bạch trên màn hình HiDPI;
+ * các thuộc tính này được kế thừa qua mọi {@code deriveFont(size)}.</p>
+ */
+public final class UiTheme {
+
+    private UiTheme() { /* hằng số tĩnh, không khởi tạo */ }
+
+    /** Phông thường (Regular) — dùng cho chữ nội dung. */
     public static final Font REGULAR_FONT = loadFont("/fonts/BeVietnamPro-Regular.ttf", Font.PLAIN);
+
+    /** Phông trung bình (Medium) — nạp và đăng ký cùng bộ, sẵn sàng cho tiêu đề phụ. */
+    public static final Font MEDIUM_FONT = loadFont("/fonts/BeVietnamPro-Medium.ttf", Font.PLAIN);
+
+    /** Phông bán đậm (SemiBold) — dùng cho tiêu đề, tên, nhãn mạnh. */
     public static final Font SEMIBOLD_FONT = loadFont("/fonts/BeVietnamPro-SemiBold.ttf", Font.PLAIN);
-  private static Font loadFont(String resource, int style) {
-    try (InputStream in = UiTheme.class.getResourceAsStream(resource)) {
-      if (in == null) {
-        System.err.println("[UiTheme] Font resource not found: " + resource + ". Falling back to system font.");
-      } else {
-        Font font = Font.createFont(Font.TRUETYPE_FONT, in);
-        GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+
+    /** Phông đậm (Bold) — dùng cho nội dung cần nhấn mạnh. */
+    public static final Font BOLD_FONT = loadFont("/fonts/BeVietnamPro-Bold.ttf", Font.BOLD);
+
+    /**
+     * Nạp một biến thể phông từ resource; thiếu/broken thì fallback Segoe UI (Windows)
+     * hoặc SansSerif. Luôn trả về font 13pt đã bật kerning + ligatures + tracking.
+     */
+    private static Font loadFont(String resource, int style) {
+        try (InputStream in = UiTheme.class.getResourceAsStream(resource)) {
+            if (in != null) {
+                Font font = Font.createFont(Font.TRUETYPE_FONT, in);
+                GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+                return withVietnameseTracking(font.deriveFont(style, 13f));
+            }
+            System.err.println("[UiTheme] Font resource not found: " + resource + " - falling back to system font.");
+        } catch (Exception ex) {
+            System.err.println("[UiTheme] Failed to load font " + resource + ": " + ex.getMessage());
+        }
+        return withVietnameseTracking(fallbackFont(style));
+    }
+
+    /** Font hệ thống an toàn cho tiếng Việt: Segoe UI trên Windows, SansSerif ở nơi khác. */
+    private static Font fallbackFont(int style) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String family = os.contains("win") ? "Segoe UI" : Font.SANS_SERIF;
+        return new Font(family, style, 13);
+    }
+
+    /**
+     * KERNING + LIGATURES + TRACKING 1%: khoảng cách ký tự đều tăm tắp, chữ Việt có dấu
+     * tách bạch và thoáng trên màn hình HiDPI (kế thừa qua mọi deriveFont(size/style)).
+     */
+    private static Font withVietnameseTracking(Font font) {
         Map<TextAttribute, Object> attrs = new HashMap<>();
         attrs.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
-        return font.deriveFont(style, 13f).deriveFont(attrs);
-      }
-    } catch (Exception ex) {
-      System.err.println("[UiTheme] Failed to load font " + resource + ": " + ex.getMessage());
-      ex.printStackTrace(System.err);
+        attrs.put(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON);
+        attrs.put(TextAttribute.TRACKING, 0.01f);
+        return font.deriveFont(attrs);
     }
-    return new Font(Font.SANS_SERIF, style, 13);
-  }
-
-  // Shared brand colors
-  public static final Color MIDNIGHT_NAVY = new Color(0x4A,0x1D,0x22);
-  public static final Color DEEP_NAVY = new Color(0xFB,0xF4,0xE3);
-  public static final Color COBALT_BLUE = new Color(0x8D,0xB4,0xD2);
-  public static final Color SOFT_LAVENDER = new Color(0xDC,0xE8,0xF1);
-  public static final Color MINT_ACCENT = new Color(0xD6,0xE4,0xED);
-  public static final Color WARM_CHAMPAGNE = new Color(0xE8,0xD9,0xB9);
-  // Warm light surfaces and readable text
-  public static final Color BG = new Color(0xFB,0xF4,0xE3);
-  public static final Color SURFACE = new Color(0xFF,0xFB,0xF2);
-  public static final Color BG_SECONDARY = new Color(0xFF,0xFB,0xF2);
-  public static final Color TEXT_PRIMARY = new Color(0x3B,0x16,0x1B);
-  public static final Color TEXT_SECONDARY = new Color(0x65,0x50,0x55);
-  public static final Color BORDER = new Color(0xC8,0xBE,0xAA);
-  // Status
-  public static final Color ONLINE_GREEN = new Color(0x8D,0xB4,0xD2);
-  public static final Color OFFLINE_GRAY = new Color(0x78,0x64,0x68);
-  public static final Color DANGER_RED = new Color(0xA8,0x2A,0x35);
-  public static final Color WARNING_AMBER = new Color(0xE8,0xD9,0xB9);
-  // Typography
-  public static final Font F_XL        = SEMIBOLD_FONT.deriveFont(22f);
-    public static final Font F_LG        = SEMIBOLD_FONT.deriveFont(18f);
-    public static final Font F_HEAD      = SEMIBOLD_FONT.deriveFont(15f);
-    public static final Font F_BODY      = REGULAR_FONT.deriveFont(13f);
-    public static final Font F_BODY_BOLD = SEMIBOLD_FONT.deriveFont(13f);
-    public static final Font F_SM        = REGULAR_FONT.deriveFont(11f);
-    public static final Font F_SM_BOLD   = SEMIBOLD_FONT.deriveFont(11f);
-  // Arc radii
-  public static final int ARC_SM = 10;
-  public static final int ARC_MD = 14;
-  public static final int ARC_LG = 18;
-  public static final int ARC_XL = 24;
-
-  public static void enableAA(Graphics2D g2) {
-    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-    g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-    g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-  }
-
-  // Avatar color palette
-  public static final Color[] AVATAR_COLORS = {
-    new Color(0xD6,0xE4,0xED), new Color(0xE8,0xD9,0xB9),
-    new Color(0xE8,0xC9,0xCE), new Color(0xD7,0xB9,0xA2),
-    new Color(0xDC,0xE8,0xF1), new Color(0xF0,0xDE,0xB8),
-    new Color(0xE7,0xD2,0xC8), new Color(0xE6,0xC9,0xD0),
-  };
-
-  public static Color avatarColor(String name) {
-    if (name==null||name.isEmpty()) return AVATAR_COLORS[0];
-    return AVATAR_COLORS[Math.abs(name.hashCode())%AVATAR_COLORS.length];
-  }
-
-  public static String initials(String name) {
-    if (name==null||name.trim().isEmpty()) return "?";
-    String clean=name.trim();
-    if (clean.equalsIgnoreCase("Bạn")) return "BN";
-    String[] p = clean.split("[^\\p{L}\\p{N}]+");
-    if (p.length==0) return "?";
-    if (p.length==1) { String w=p[0]; return w.length()>=2?w.substring(0,2).toUpperCase():w.toUpperCase(); }
-    return (""+p[0].charAt(0)+p[1].charAt(0)).toUpperCase();
-  }
 }

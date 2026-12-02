@@ -16,10 +16,14 @@ public final class NavigationRail extends JPanel {
 
     private final Listener listener;
     private final Map<Destination, NavButton> buttons = new EnumMap<>(Destination.class);
-    private Destination selected = Destination.CHAT;
 
     public NavigationRail(String username, Listener listener) {
         this.listener = listener;
+        initUi(username);
+    }
+
+    /** Dựng thanh điều hướng dọc: logo, 3 nút đích, nút cài đặt và khối tài khoản. */
+    private void initUi(String username) {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBackground(UiUtils.C_CARD_BG);
         setBorder(new MatteBorder(0, 0, 0, 1, UiUtils.C_BORDER));
@@ -67,13 +71,11 @@ public final class NavigationRail extends JPanel {
         add(button); add(Box.createVerticalStrut(8));
     }
 
+    /** Đánh dấu đích đang chọn để đổi màu icon tương ứng. */
     public void select(Destination destination) {
-        selected = destination;
         for (Map.Entry<Destination, NavButton> entry : buttons.entrySet())
             entry.getValue().setSelected(entry.getKey() == destination);
     }
-
-    public Destination getSelectedDestination() { return selected; }
 
     private static final class NavButton extends JButton {
         private boolean selected;

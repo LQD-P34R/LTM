@@ -33,11 +33,12 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     private final CardLayout workspaceLayout = new CardLayout();
     private final JPanel     workspacePanel  = new JPanel(workspaceLayout);
 
-    private final SidebarPanel   sidebarPanel;
+    /** Các cột/thành phần chính của cửa sổ — gán một lần trong initUi(). */
+    private SidebarPanel   sidebarPanel;
     private final HistoryPanel   historyPanel = new HistoryPanel();
-    private final CallPanel      callPanel;
-    private final ChatInfoPanel  infoPanel;
-    private final NavigationRail navigationRail;
+    private CallPanel      callPanel;
+    private ChatInfoPanel  infoPanel;
+    private NavigationRail navigationRail;
 
     private final Map<String, DirectChatPanel> directChats = new LinkedHashMap<>();
     private final Map<String, GroupChatPanel>  groupChats  = new LinkedHashMap<>();
@@ -59,7 +60,11 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         super("VoiceChat P2P — " + localUsername);
         this.localUsername = localUsername;
         this.localUserId = localUsername;
+        initUi();
+    }
 
+    /** Dựng toàn bộ cửa sổ: khung cửa sổ, các cột làm việc và dữ liệu mẫu. */
+    private void initUi() {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1280, 800);
         setMinimumSize(new Dimension(1080, 660));
@@ -68,18 +73,25 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         callPanel = new CallPanel(buildCallListener());
         sidebarPanel = new SidebarPanel(this);
         infoPanel = new ChatInfoPanel(buildInfoActions());
-        navigationRail = new NavigationRail(localUsername, new NavigationRail.Listener() {
-            @Override public void onNavigate(NavigationRail.Destination destination) { navigate(destination); }
-        });
-        historyPanel.setConversationListener(this::openConversationFromHistory);
+        navigationRail = new NavigationRail(localUsername, this::navigate);
 
+        setContentPane(buildBody());
+        bindEvents();
+        loadDemoData();
+    }
+
+    /** Cấu trúc cửa sổ: NavigationRail bên trái + vùng workspace (chat/lịch sử/cuộc gọi). */
+    private JPanel buildBody() {
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(UiUtils.C_CARD_BG);
         root.add(navigationRail, BorderLayout.WEST);
         root.add(buildWorkspaces(), BorderLayout.CENTER);
-        setContentPane(root);
+        return root;
+    }
 
-        loadDemoData();
+    /** Gắn các sự kiện điều phối cho component con (ngoài listener truyền sẵn khi dựng). */
+    private void bindEvents() {
+        historyPanel.setConversationListener(this::openConversationFromHistory);
     }
 
     private com.voicechat.integration.AppCoordinator app;
@@ -427,27 +439,17 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     }
 
     private GroupChatPanel.ActionCallback buildGroupCallback() {
-        return new GroupChatPanel.ActionCallback() {
-            @Override
-            public void onSendMessage(RoomInfo room, String text) {
-                ChatMessage msg = new ChatMessage(
-                        UUID.randomUUID().toString(),
-                        room.id(),
-                        localUserId,
-                        text,
-                        Instant.now());
-                chatHistory.add(msg);
-                GroupChatPanel panel = groupChats.get(room.id());
-                if (panel != null) {
-                    SwingUtilities.invokeLater(() -> panel.appendMessage(msg));
-                }
-            }
-
-            @Override
-            public void onGroupCallRequested(RoomInfo room) {
-                // Backend chưa hỗ trợ gọi nhóm: không mở màn hình gọi mẫu.
-                showUnavailable("Nhóm \"" + room.name() + "\" chưa hỗ trợ gọi nhóm trên backend hiện tại.\n"
-                        + "Bạn có thể gọi thoại 1-1 với từng thành viên.");
+        return (room, text) -> {
+            ChatMessage msg = new ChatMessage(
+                    UUID.randomUUID().toString(),
+                    room.id(),
+                    localUserId,
+                    text,
+                    Instant.now());
+            chatHistory.add(msg);
+            GroupChatPanel panel = groupChats.get(room.id());
+            if (panel != null) {
+                SwingUtilities.invokeLater(() -> panel.appendMessage(msg));
             }
         };
     }
@@ -517,9 +519,9 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     @Override public void onMessageSent(ChatMessage m) { onMessageReceived(m); }
     @Override public void onMessageSendFailed(String p, String t, String r) { JOptionPane.showMessageDialog(this, r); }
     @Override public void onChatHistory(String p, List<ChatMessage> ms) { if (directChats.containsKey(p)) directChats.get(p).loadHistory(ms); }
-    @Override public void outgoing(PeerInfo p) { historyPanel.addCallRecord(p.username(), "↗ Cuộc gọi đi", "Đang kết nối"); callPanel.setState(CallPanel.CallState.RINGING, p.username()); showCallWorkspace(); }
+    @Override public void outgoing(PeerInfo p) { historyPanel.addCallRecord(p.username(), AppIcons.Kind.ARROW_OUT, "Cuộc gọi đi", "Đang kết nối"); callPanel.setState(CallPanel.CallState.RINGING, p.username()); showCallWorkspace(); }
     @Override public void incoming(PeerInfo p, String id) { incomingDialog = new IncomingCallDialog(this, p.username(), new IncomingCallDialog.ResponseListener() { @Override public void onAccepted() { if (calls != null) calls.accept(id); } @Override public void onRejected() { if (calls != null) calls.reject(id); } }); incomingDialog.setVisible(true); }
-    @Override public void connected(PeerInfo p) { if (incomingDialog == null) historyPanel.addCallRecord(p.username(), "↙ Cuộc gọi đến", "Đã kết nối"); if (incomingDialog != null) { incomingDialog.dispose(); incomingDialog = null; } callPanel.setState(CallPanel.CallState.IN_CALL, p.username()); showCallWorkspace(); }
+    @Override public void connected(PeerInfo p) { if (incomingDialog == null) historyPanel.addCallRecord(p.username(), AppIcons.Kind.ARROW_IN, "Cuộc gọi đến", "Đã kết nối"); if (incomingDialog != null) { incomingDialog.dispose(); incomingDialog = null; } callPanel.setState(CallPanel.CallState.IN_CALL, p.username()); showCallWorkspace(); }
     @Override public void idle(String m) { if (incomingDialog != null) { incomingDialog.dispose(); incomingDialog = null; } onCallEnded(); }
     @Override public void muted(boolean m) { callPanel.setMuteState(m); }
     @Override public void error(String m) { JOptionPane.showMessageDialog(this, m); }
@@ -549,9 +551,10 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
 
     public static void main(String[] args) {
         System.setProperty("sun.java2d.dpiaware", "true");
-        System.setProperty("awt.useSystemAAFontSettings", "on");
+        // HiDPI Windows: AA LCD sub-pixel + chữ Swing — đồng bộ với Main.main.
+        System.setProperty("awt.useSystemAAFontSettings", "lcd");
         System.setProperty("swing.aatext", "true");
-        System.setProperty("flatlaf.useSubPixelTextAntialiasing", "false");
+        System.setProperty("flatlaf.useSubPixelTextAntialiasing", "true");
         UiUtils.installGlobalTypography();
         SwingUtilities.invokeLater(() -> {
             ChatFrame frame = new ChatFrame("User_A");

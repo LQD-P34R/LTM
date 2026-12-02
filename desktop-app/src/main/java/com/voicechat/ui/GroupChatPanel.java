@@ -9,58 +9,40 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.MatteBorder;
 import java.awt.*;
 import java.util.List;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.Map;
-import java.util.function.Consumer;
 
 /**
- * VoiceLink GroupChatPanel: Khung trò chuyện nhóm phong cách VoiceLink.
- * <p>Bố cục: Header phẳng hiện đại với avatar nhóm và nút gọi/thành viên bo tròn,
- * vùng cuộn tin nhắn ở giữa, danh sách thành viên ở bên phải và InputComposer ở đáy.</p>
+ * VoiceLink GroupChatPanel: khung trò chuyện nhóm phong cách VoiceLink.
+ * <p>Bố cục: header phẳng với avatar nhóm và số thành viên dưới tên,
+ * {@link ChatConversationView} dùng chung (bản tin cuộn + ô soạn tin) ở giữa.
+ * Nút gọi nhóm không còn trên header — backend chưa hỗ trợ.</p>
+ * <p>Lớp chỉ dựng giao diện và chuyển sự kiện qua {@link ActionCallback} — không gửi mạng.</p>
  */
 public final class GroupChatPanel extends JPanel {
 
-    public void bindMembership(Consumer<Boolean> changeMembership) {
-    }
-
-    public void showMembership(boolean joined) {
-    }
-
-    public void setDisplayNames(Map<String, String> names) {
-    }
-
-    public void restoreDraft(String text) {
-    }
-
+    /** Callback giao tiếp với ChatFrame: gửi tin vào phòng. */
     public interface ActionCallback {
         void onSendMessage(RoomInfo room, String text);
-        default void onGroupCallRequested(RoomInfo room) { }
     }
 
-    private final String        localUserId;
-    private final JPanel        messageContainer = new JPanel();
-    private final JPanel        messageStack = new MessageViewportPanel();
-    private JScrollPane         scrollPane;
-    private JLabel              memberCountLbl;
-    private final InputComposer composer;
-    private final ActionCallback callback;
-    private LocalDate lastRenderedDate;
+    private JLabel memberCountLbl;
+    private ChatConversationView conversation;
 
     public GroupChatPanel(RoomInfo room, String localUserId, ActionCallback callback) {
-        this.localUserId = localUserId;
-        this.callback = callback;
+        initUi(room, localUserId, callback);
+    }
+
+    /** Dựng giao diện: header ở trên, vùng trò chuyện ở giữa. */
+    private void initUi(RoomInfo room, String localUserId, ActionCallback callback) {
         setLayout(new BorderLayout());
         setBackground(UiUtils.C_CARD_BG);
         setOpaque(true);
 
-        add(buildHeader(room),    BorderLayout.NORTH);
-        add(buildMessageArea(),   BorderLayout.CENTER);
-        composer = new InputComposer(text -> {
+        add(buildHeader(room), BorderLayout.NORTH);
+
+        conversation = new ChatConversationView(localUserId, text -> {
             if (callback != null) callback.onSendMessage(room, text);
         });
-        add(composer, BorderLayout.SOUTH);
+        add(conversation, BorderLayout.CENTER);
     }
 
     // ── Header ────────────────────────────────────────────────────
@@ -99,99 +81,35 @@ public final class GroupChatPanel extends JPanel {
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
 
-        JButton search=new JButton(new AppIcons(AppIcons.Kind.SEARCH,18,UiUtils.C_TEXT_MUTED));
-        search.setPreferredSize(new Dimension(36,36)); search.setToolTipText("Tìm trong cuộc trò chuyện");
-        search.setBorderPainted(false); search.setContentAreaFilled(false); search.setFocusPainted(false);
+        JButton search = new JButton(new AppIcons(AppIcons.Kind.SEARCH, 18, UiUtils.C_TEXT_MUTED));
+        search.setPreferredSize(new Dimension(36, 36));
+        search.setToolTipText("Tìm trong cuộc trò chuyện");
+        search.setBorderPainted(false);
+        search.setContentAreaFilled(false);
+        search.setFocusPainted(false);
         right.add(search);
         header.add(right, BorderLayout.EAST);
 
         return header;
     }
 
-    // ── Message area ──────────────────────────────────────────────
-    private JScrollPane buildMessageArea() {
-        messageContainer.setLayout(new BoxLayout(messageContainer, BoxLayout.Y_AXIS));
-        messageContainer.setBackground(UiUtils.C_CARD_BG);
-        messageContainer.setOpaque(true);
-        messageContainer.setBorder(new EmptyBorder(12, 16, 12, 4));
+    // ── Số thành viên ─────────────────────────────────────────────
 
-        messageStack.setBackground(UiUtils.C_CARD_BG);
-        messageStack.setOpaque(true);
-        messageStack.add(messageContainer, BorderLayout.CENTER);
-        scrollPane = new JScrollPane(messageStack);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
-        scrollPane.setBackground(UiUtils.C_CARD_BG);
-        scrollPane.setOpaque(true);
-        scrollPane.getViewport().setBackground(UiUtils.C_CARD_BG);
-        scrollPane.getViewport().setOpaque(true);
-        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scrollPane.setViewportBorder(BorderFactory.createEmptyBorder());
-        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
-        return scrollPane;
-    }
-
+    /** Cập nhật số thành viên trên header (tối thiểu "1 thành viên" — có mình). */
     public void setMembers(List<PeerInfo> members) {
-        // Tối thiểu "1 thành viên" (tính cả người dùng hiện tại) — đồng bộ với ChatInfoPanel.
         int count = Math.max(1, members == null ? 0 : members.size());
         memberCountLbl.setText(count + " thành viên");
     }
 
-    private void appendRow(ChatMessage msg) {
-        LocalDate date=msg.sentAt().atZone(ZoneId.systemDefault()).toLocalDate();
-        if (!date.equals(lastRenderedDate)) { messageContainer.add(dateBadge(date)); lastRenderedDate=date; }
-        ChatBubbleRenderer bubble = new ChatBubbleRenderer(msg, localUserId);
-        boolean sentByMe=msg.senderId().equals(localUserId);
-        JPanel row = new JPanel(new FlowLayout(sentByMe?FlowLayout.RIGHT:FlowLayout.LEFT,20,4)); row.setOpaque(false);
-        row.add(bubble);
-        messageContainer.add(row);
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE,row.getPreferredSize().height));
-        messageContainer.add(Box.createVerticalStrut(8));
-    }
-    private JComponent dateBadge(LocalDate date) {
-        String[] days={"CN","T2","T3","T4","T5","T6","T7"};
-        String text=days[date.getDayOfWeek().getValue()%7]+" "+date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        JPanel outer=new JPanel(new FlowLayout(FlowLayout.CENTER,0,10)); outer.setOpaque(false);
-        UiUtils.RoundedButton pill=new UiUtils.RoundedButton(text,UiUtils.C_PRIMARY_LIGHT,UiUtils.C_TEXT_PRIMARY,12);
-        pill.setFont(UiTheme.SEMIBOLD_FONT.deriveFont(11.5f)); pill.setBorder(new EmptyBorder(4,12,4,12)); pill.setFocusable(false);
-        outer.add(pill); outer.setMaximumSize(new Dimension(Integer.MAX_VALUE,pill.getPreferredSize().height+20)); return outer;
-    }
+    // ── API gửi/nhận (được ChatFrame gọi trên EDT) ────────────────
 
+    /** Gửi một tin nhắn từ mạng vào bản tin (tự cuộn xuống đáy). */
     public void appendMessage(ChatMessage msg) {
-        appendRow(msg);
-        messageContainer.revalidate();
-        scrollToBottom();
+        conversation.appendMessage(msg);
     }
 
+    /** Tải lại toàn bộ lịch sử trò chuyện nhóm. */
     public void loadHistory(List<ChatMessage> history) {
-        messageContainer.removeAll();
-        lastRenderedDate=null;
-        for (ChatMessage msg : history) {
-            appendRow(msg);
-        }
-        messageContainer.revalidate();
-        messageContainer.repaint();
-        scrollToBottom();
-    }
-
-    public void clearMessages() {
-        messageContainer.removeAll();
-        messageContainer.revalidate();
-        messageContainer.repaint();
-    }
-
-    private void scrollToBottom() {
-        SwingUtilities.invokeLater(() -> {
-            JScrollBar v = scrollPane.getVerticalScrollBar();
-            v.setValue(v.getMaximum());
-        });
-    }
-
-    private static final class MessageViewportPanel extends JPanel implements Scrollable {
-        MessageViewportPanel() { super(new BorderLayout()); }
-        @Override public boolean getScrollableTracksViewportWidth() { return true; }
-        @Override public boolean getScrollableTracksViewportHeight() { return false; }
-        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
-        @Override public int getScrollableUnitIncrement(Rectangle visibleRect,int orientation,int direction) { return 16; }
-        @Override public int getScrollableBlockIncrement(Rectangle visibleRect,int orientation,int direction) { return Math.max(16,visibleRect.height-16); }
+        conversation.loadHistory(history);
     }
 }

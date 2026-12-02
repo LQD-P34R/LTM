@@ -10,11 +10,11 @@ import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 
-/** Antialiased vector icons. Every icon is drawn in a 24 by 24 view box. */
+/** Biểu tượng vector nét mượt (anti-alias): mọi icon vẽ trong khung toạ độ 24 x 24. */
 public final class AppIcons implements Icon {
     public enum Kind { LOGO, PHONE, HEADSET, HANGUP, MIC, MIC_OFF, SPEAKER, SPEAKER_OFF,
         CHAT, GROUP, HISTORY, SEARCH, SEND, ARROW_IN, ARROW_OUT, ARROW_MISSED,
-        OUTGOING, INCOMING, MISSED, CHECKS, MOON, SUN, USER, HOST, PORT, BACK, PLUS, SETTINGS, ATTACH, SMILE }
+        USER, HOST, PORT, SETTINGS, ATTACH, SMILE }
 
     private final Kind kind;
     private final int size;
@@ -25,8 +25,6 @@ public final class AppIcons implements Icon {
         this.size = size;
         this.color = color;
     }
-
-    public Kind getKind() { return kind; }
 
     @Override public int getIconWidth() { return size; }
     @Override public int getIconHeight() { return size; }
@@ -101,33 +99,18 @@ public final class AppIcons implements Icon {
                 plane.moveTo(2,3); plane.lineTo(22,12); plane.lineTo(2,21); plane.lineTo(6,12); plane.closePath();
                 g2.draw(plane); g2.drawLine(6,12,22,12);
             }
-            case ARROW_IN, INCOMING -> {
+            case ARROW_IN -> {
                 g2.drawLine(19,5,5,19); g2.drawLine(5,11,5,19); g2.drawLine(5,19,13,19);
             }
-            case ARROW_OUT, OUTGOING -> {
+            case ARROW_OUT -> {
                 g2.drawLine(5,19,19,5); g2.drawLine(11,5,19,5); g2.drawLine(19,5,19,13);
             }
-            case ARROW_MISSED, MISSED -> {
+            case ARROW_MISSED -> {
                 g2.drawLine(5,5,19,19); g2.drawLine(19,5,5,19);
-            }
-            case CHECKS -> {
-                g2.drawLine(1,12,5,16); g2.drawLine(5,16,11,8); g2.drawLine(9,12,13,16); g2.drawLine(13,16,21,7);
-            }
-            case MOON -> {
-                g2.drawOval(4,3,16,18);
-                g2.setColor(c == null || c.getBackground() == null ? Color.WHITE : c.getBackground());
-                g2.fillOval(11,1,13,15);
-            }
-            case SUN -> {
-                g2.drawOval(7,7,10,10); g2.drawLine(12,1,12,4); g2.drawLine(12,20,12,23);
-                g2.drawLine(1,12,4,12); g2.drawLine(20,12,23,12); g2.drawLine(4,4,6,6);
-                g2.drawLine(18,18,20,20); g2.drawLine(18,6,20,4); g2.drawLine(4,20,6,18);
             }
             case USER -> { g2.drawOval(8,3,8,8); g2.drawArc(4,13,16,12,0,180); }
             case HOST -> { g2.drawRoundRect(3,5,18,14,2,2); g2.drawLine(8,22,16,22); g2.drawLine(12,19,12,22); }
             case PORT -> { g2.drawRoundRect(6,3,12,18,3,3); g2.drawLine(10,7,14,7); g2.drawLine(10,11,14,11); g2.drawLine(10,15,14,15); }
-            case BACK -> { g2.drawLine(19,12,5,12); g2.drawLine(5,12,11,6); g2.drawLine(5,12,11,18); }
-            case PLUS -> { g2.drawLine(12,4,12,20); g2.drawLine(4,12,20,12); }
             case SETTINGS -> {
                 g2.drawLine(4,6,20,6); g2.drawLine(4,12,20,12); g2.drawLine(4,18,20,18);
                 g2.drawOval(7,3,6,6); g2.drawOval(13,9,6,6); g2.drawOval(6,15,6,6);

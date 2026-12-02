@@ -36,6 +36,11 @@ public final class LoginFrame extends JFrame {
 
     public LoginFrame() {
         super("VoiceChat P2P — Đăng nhập");
+        initUi();
+    }
+
+    /** Dựng cửa sổ đăng nhập: chia đôi 50/50 — banner trái + thẻ đăng nhập phải. */
+    private void initUi() {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1000, 720);
         setMinimumSize(new Dimension(940, 660));
@@ -48,6 +53,11 @@ public final class LoginFrame extends JFrame {
         root.add(buildRightColumn());
         setContentPane(root);
 
+        bindEvents();
+    }
+
+    /** Gắn sự kiện: đồng bộ 2 checkbox và Enter trên mọi ô đều kích hoạt kết nối. */
+    private void bindEvents() {
         // Đồng bộ trạng thái checkbox và 2 ô IP/Cổng máy chủ
         chkWaitForPeer.addActionListener(e -> {
             if (chkWaitForPeer.isSelected()) {
@@ -483,6 +493,7 @@ public final class LoginFrame extends JFrame {
     }
 
     // ── Logic kết nối ─────────────────────────────────────────────
+    /** Kiểm tra dữ liệu form rồi mở phiên {@link DesktopSession} (EDT, không chặn UI). */
     private void attemptConnect() {
         showError("");
 
