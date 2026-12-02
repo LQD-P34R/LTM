@@ -34,7 +34,7 @@ final class ChatStatusBar extends JPanel {
         left.add(callButton);
         add(left, BorderLayout.WEST);
 
-        JLabel version = new JLabel("VoiceLink P2P v1.0");
+        JLabel version = new JLabel(" v1.0");
         version.setFont(UiUtils.F_SMALL);
         version.setForeground(UiUtils.C_TEXT_HINT);
         add(version, BorderLayout.EAST);

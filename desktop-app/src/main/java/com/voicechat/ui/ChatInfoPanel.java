@@ -20,6 +20,8 @@ public final class ChatInfoPanel extends JPanel {
     /** Thành viên hiển thị trong phòng: chỉ các peer thực tế đang kết nối trong phiên TCP/Server. */
     private List<PeerInfo> connectedPeers = List.of();
     private RoomInfo currentRoom;
+    /** Peer đang xem ở cột info — dùng để render lại khi trạng thái online đổi. */
+    private PeerInfo currentUser;
     public ChatInfoPanel(Actions actions) {
         this.actions=actions; setPreferredSize(new Dimension(280,0)); setMinimumSize(new Dimension(280,0));
         setBackground(UiUtils.C_CARD_BG); setOpaque(true); setBorder(new MatteBorder(0,1,0,0,UiUtils.C_BORDER));
@@ -27,10 +29,13 @@ public final class ChatInfoPanel extends JPanel {
     }
     public void setConnectedPeers(List<PeerInfo> peers) {
         this.connectedPeers = peers == null ? List.of() : peers;
+        // Render lại view đang hiển thị để chấm trạng thái online cập nhật ngay.
         if (currentRoom != null) showRoom(currentRoom);
+        else if (currentUser != null) showPeer(currentUser);
     }
     public void showEmpty() {
         currentRoom = null;
+        currentUser = null;
         removeAll(); setLayout(new GridBagLayout()); setBackground(UiUtils.C_CARD_BG);
         JLabel hint=new JLabel("Chọn một cuộc trò chuyện",SwingConstants.CENTER);
         hint.setFont(UiUtils.F_SMALL); hint.setForeground(UiUtils.C_TEXT_MUTED); add(hint);
@@ -38,10 +43,13 @@ public final class ChatInfoPanel extends JPanel {
     }
     public void showPeer(PeerInfo peer) {
         currentRoom = null;
+        currentUser = peer;
         removeAll(); setLayout(new BorderLayout()); setBackground(UiUtils.C_CARD_BG);
         JPanel body=new JPanel(); body.setOpaque(false); body.setBorder(new EmptyBorder(28,14,14,14));
         body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
-        UiUtils.AvatarBadge avatar=new UiUtils.AvatarBadge(peer.username(),72,false,false,false);
+        // Chấm trạng thái góc avatar: xanh khi peer đang kết nối TCP/P2P (cùng nguồn với DirectChatPanel/Sidebar).
+        boolean online=connectedPeers.stream().anyMatch(p->p.id().equals(peer.id()));
+        UiUtils.AvatarBadge avatar=new UiUtils.AvatarBadge(peer.username(),72,false,online,true);
         avatar.setAlignmentX(Component.CENTER_ALIGNMENT);
         JLabel name=label(peer.username(),UiTheme.SEMIBOLD_FONT.deriveFont(16f),UiUtils.C_TEXT_PRIMARY);
         JLabel handle=label("@"+peer.username(),UiTheme.REGULAR_FONT.deriveFont(12.5f),UiUtils.C_TEXT_MUTED);
@@ -67,6 +75,7 @@ public final class ChatInfoPanel extends JPanel {
     }
     public void showRoom(RoomInfo room) {
         currentRoom = room;
+        currentUser = null;
         removeAll(); setLayout(new BorderLayout()); setBackground(UiUtils.C_CARD_BG);
         JPanel top=new JPanel(); top.setOpaque(false); top.setBorder(new EmptyBorder(24,16,16,16)); top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
         JPanel groupAvatar=new JPanel(new GridBagLayout()) {
@@ -75,7 +84,8 @@ public final class ChatInfoPanel extends JPanel {
         groupAvatar.setOpaque(false); groupAvatar.setPreferredSize(new Dimension(64,64)); groupAvatar.setMaximumSize(new Dimension(64,64)); groupAvatar.setAlignmentX(Component.CENTER_ALIGNMENT);
         String initials=UiUtils.getInitials(room.name()); JLabel initialsLabel=label(initials,UiTheme.SEMIBOLD_FONT.deriveFont(20f),UiUtils.C_TEXT_PRIMARY); groupAvatar.add(initialsLabel); top.add(groupAvatar); top.add(Box.createVerticalStrut(12));
         JLabel groupName=label(room.name(),UiTheme.SEMIBOLD_FONT.deriveFont(16f),UiUtils.C_TEXT_PRIMARY); groupName.setAlignmentX(Component.CENTER_ALIGNMENT); top.add(groupName); top.add(Box.createVerticalStrut(4));
-        JLabel count=label(connectedPeers.size()+" thành viên",UiTheme.REGULAR_FONT.deriveFont(12.5f),UiUtils.C_TEXT_MUTED); count.setAlignmentX(Component.CENTER_ALIGNMENT); top.add(count); top.add(Box.createVerticalStrut(16));
+        // Tối thiểu "1 thành viên" (tính cả người dùng hiện tại) — khớp với header GroupChatPanel.
+        JLabel count=label(Math.max(1,connectedPeers.size())+" thành viên",UiTheme.REGULAR_FONT.deriveFont(12.5f),UiUtils.C_TEXT_MUTED); count.setAlignmentX(Component.CENTER_ALIGNMENT); top.add(count); top.add(Box.createVerticalStrut(16));
         UiUtils.RoundedButton call=new UiUtils.RoundedButton("Gọi nhóm",UiUtils.C_BEIGE_FIELD,UiUtils.C_TEXT_PRIMARY,12); call.setIcon(new AppIcons(AppIcons.Kind.PHONE,15,UiUtils.C_TEXT_PRIMARY)); call.setPreferredSize(new Dimension(248,38)); call.setMaximumSize(new Dimension(248,38)); call.setAlignmentX(Component.CENTER_ALIGNMENT); call.addActionListener(e->{if(actions!=null)actions.onCallGroup(room);}); top.add(call); top.add(Box.createVerticalStrut(8));
         JLabel note=label("Chưa khả dụng: backend chưa hỗ trợ gọi nhóm.",UiUtils.F_SMALL,UiUtils.C_TEXT_MUTED); note.setAlignmentX(Component.CENTER_ALIGNMENT); note.setHorizontalAlignment(SwingConstants.CENTER); top.add(note); add(top,BorderLayout.NORTH);
         JPanel body=new JPanel(); body.setOpaque(false); body.setBorder(new EmptyBorder(8,16,8,16)); body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
@@ -93,10 +103,12 @@ public final class ChatInfoPanel extends JPanel {
         }
         JPanel lower=new JPanel(); lower.setOpaque(false); lower.setLayout(new BoxLayout(lower,BoxLayout.Y_AXIS));
         lower.setBorder(new EmptyBorder(12,16,20,16));
-        JButton leave=new JButton("Rời nhóm"); leave.setFont(UiTheme.SEMIBOLD_FONT.deriveFont(13f)); leave.setForeground(UiUtils.C_DANGER);
-        leave.setBorderPainted(false); leave.setContentAreaFilled(false); leave.setFocusPainted(false); leave.setAlignmentX(Component.CENTER_ALIGNMENT); leave.setHorizontalAlignment(SwingConstants.CENTER);
-        leave.addActionListener(e->{if(actions!=null)actions.onLeaveGroup(room);});
-        lower.add(leave);
+        // Nút "Rời nhóm" đồng bộ style secondary với nút "Xem toàn bộ lịch sử":
+        // nền trắng, bo góc 12, viền mảnh C_BORDER, giữ chữ đỏ cảnh báo + sự kiện rời nhóm.
+        UiUtils.RoundedButton leave=new UiUtils.RoundedButton("Rời nhóm",Color.WHITE,UiUtils.C_DANGER,12);
+        leave.setPreferredSize(new Dimension(240,36)); leave.setMinimumSize(new Dimension(240,36)); leave.setMaximumSize(new Dimension(240,36));
+        leave.setBorderColor(UiUtils.C_BORDER); leave.addActionListener(e->{if(actions!=null)actions.onLeaveGroup(room);});
+        leave.setAlignmentX(Component.CENTER_ALIGNMENT); lower.add(leave);
         JScrollPane scroll=new JScrollPane(body);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(null); scroll.setBackground(UiUtils.C_CARD_BG); scroll.setOpaque(true);

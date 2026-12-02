@@ -19,7 +19,21 @@ import java.time.format.DateTimeFormatter;
  */
 public final class DirectChatPanel extends JPanel {
 
-    public void setConnected(boolean contains) {
+    /** Trạng thái online của peer — cập nhật qua setConnected(true/false). */
+    private UiUtils.AvatarBadge avatar;
+    private JLabel              statusLbl;
+    private String              peerUsername;
+
+    /**
+     * Đồng bộ trạng thái online của peer lên header: chấm tròn góc dưới avatar
+     * (xanh C_ONLINE khi kết nối, xám khi ngắt) và dòng phụ đề dưới tên.
+     */
+    public void setConnected(boolean online) {
+        if (statusLbl != null) {
+            statusLbl.setText((online ? "Đang hoạt động" : "Trạng thái chưa rõ") + "  •  @" + peerUsername);
+            statusLbl.setForeground(online ? UiUtils.C_ONLINE : UiUtils.C_TEXT_MUTED);
+        }
+        if (avatar != null) avatar.setOnline(online);
     }
 
     public void setSending(boolean sending) {
@@ -68,8 +82,8 @@ public final class DirectChatPanel extends JPanel {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         left.setOpaque(false);
 
-        boolean isOnline = false;
-        UiUtils.AvatarBadge avatar = new UiUtils.AvatarBadge(peer.username(), 42, false, isOnline, true);
+        peerUsername = peer.username();
+        avatar = new UiUtils.AvatarBadge(peer.username(), 42, false, false, true);
         left.add(avatar);
 
         JPanel info = new JPanel(new GridLayout(2, 1, 0, 2));
@@ -79,7 +93,7 @@ public final class DirectChatPanel extends JPanel {
         nameLbl.setFont(UiUtils.F_HEADING);
         nameLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
 
-        JLabel statusLbl = new JLabel("Trạng thái chưa rõ  •  @" + peer.username());
+        statusLbl = new JLabel("Trạng thái chưa rõ  •  @" + peer.username());
         statusLbl.setFont(UiUtils.F_SMALL);
         statusLbl.setForeground(UiUtils.C_TEXT_MUTED);
 

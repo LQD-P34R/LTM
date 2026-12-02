@@ -34,6 +34,8 @@ public final class SidebarPanel extends JPanel {
     private final JPanel            roomListPanel = new JPanel();
     private final UiUtils.RoundedTextField searchField = new UiUtils.RoundedTextField("Tìm bạn bè hoặc nhóm...");
     private List<PeerInfo>          allPeers      = new ArrayList<>();
+    /** ID các peer đang kết nối TCP/P2P — nguồn chấm trạng thái xanh (cùng với ChatFrame.setPeers). */
+    private java.util.Set<String>   onlineIds     = java.util.Collections.emptySet();
     private List<RoomInfo>          allRooms      = new ArrayList<>();
     private Object                  selectedItem  = null; // PeerInfo | RoomInfo
     private enum FilterMode { ALL, FRIENDS, GROUPS }
@@ -193,7 +195,7 @@ public final class SidebarPanel extends JPanel {
     // ── Item Peer (Chat 1-1) ──────────────────────────────────────
     private JPanel buildPeerItem(PeerInfo peer) {
         boolean isSelected = peer.equals(selectedItem);
-        boolean isOnline   = false;
+        boolean isOnline   = onlineIds.contains(peer.id());
 
         UiUtils.RoundedPanel item = new UiUtils.RoundedPanel(
                 UiUtils.ARC_SM,
@@ -305,6 +307,12 @@ public final class SidebarPanel extends JPanel {
     // ── Public API ────────────────────────────────────────────────
     public void setPeers(List<PeerInfo> peers) {
         this.allPeers = new ArrayList<>(peers);
+        refreshPeerList(currentFilter());
+    }
+
+    /** Đánh dấu peer đang online (kết nối TCP/P2P thành công) để vẽ chấm xanh. */
+    public void setOnlineIds(java.util.Set<String> ids) {
+        this.onlineIds = ids == null ? java.util.Collections.emptySet() : ids;
         refreshPeerList(currentFilter());
     }
 

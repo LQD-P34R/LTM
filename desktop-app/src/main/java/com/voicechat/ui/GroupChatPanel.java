@@ -86,8 +86,8 @@ public final class GroupChatPanel extends JPanel {
         nameLbl.setFont(UiUtils.F_HEADING);
         nameLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
 
-        memberCountLbl = new JLabel("");
-        memberCountLbl.setFont(UiUtils.F_SMALL);
+        memberCountLbl = new JLabel("1 thành viên");
+        memberCountLbl.setFont(UiTheme.REGULAR_FONT.deriveFont(12.5f));
         memberCountLbl.setForeground(UiUtils.C_TEXT_MUTED);
 
         info.add(nameLbl);
@@ -131,7 +131,9 @@ public final class GroupChatPanel extends JPanel {
     }
 
     public void setMembers(List<PeerInfo> members) {
-        memberCountLbl.setText(members.size() + " thành viên");
+        // Tối thiểu "1 thành viên" (tính cả người dùng hiện tại) — đồng bộ với ChatInfoPanel.
+        int count = Math.max(1, members == null ? 0 : members.size());
+        memberCountLbl.setText(count + " thành viên");
     }
 
     private void appendRow(ChatMessage msg) {

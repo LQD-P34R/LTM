@@ -48,13 +48,15 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     private final List<RoomInfo>    demoRooms       = new ArrayList<>();
     /** Các peer đang có kết nối P2P thật trong phiên (cập nhật qua setPeers). */
     private java.util.Set<String>   connectedPeerIds = java.util.Collections.emptySet();
+    /** Danh sách peer đang kết nối — nguồn số thành viên cho header nhóm (khớp ChatInfoPanel). */
+    private List<PeerInfo>          connectedPeers = List.of();
     /** Khung chat đang mở trước khi vào màn hình gọi — dùng để quay lại đúng chỗ. */
     private String                  activeChatCard = CARD_WELCOME;
     /** Chỉ đúng khi màn hình gọi đang được hiển thị (tránh bị "giật" quay lại màn hình gọi). */
     private boolean                 callScreenVisible = false;
 
     public ChatFrame(String localUsername) {
-        super("VoiceLink P2P — " + localUsername);
+        super("VoiceChat P2P — " + localUsername);
         this.localUsername = localUsername;
         this.localUserId = localUsername;
 
@@ -214,6 +216,8 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
             directChats.put(peer.id(), panel);
             contentPanel.add(panel, cardKey);
         }
+        // Trạng thái online của peer: "Đang hoạt động" + chấm xanh nếu đang kết nối TCP/P2P.
+        directChats.get(peer.id()).setConnected(connectedPeerIds.contains(peer.id()));
         activeChatCard = cardKey;
         cardLayout.show(contentPanel, cardKey);
     }
@@ -232,6 +236,8 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
             groupChats.put(room.id(), panel);
             contentPanel.add(panel, cardKey);
         }
+        // Số thành viên trên header nhóm = cùng nguồn với ChatInfoPanel (tối thiểu 1 — có mình).
+        groupChats.get(room.id()).setMembers(connectedPeers);
         activeChatCard = cardKey;
         cardLayout.show(contentPanel, cardKey);
     }
@@ -479,8 +485,11 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         if (roomId.startsWith("dm_")) {
             String peerId = roomId.substring(3);
             DirectChatPanel panel = directChats.get(peerId);
-            if (panel != null)
+            if (panel != null) {
+                // Nhận/gửi được tin nhắn 1-1 → peer đang kết nối: bật "Đang hoạt động" + chấm xanh.
+                panel.setConnected(true);
                 panel.appendMessage(msg);
+            }
         } else {
             GroupChatPanel panel = groupChats.get(roomId);
             if (panel != null)
@@ -492,8 +501,16 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         SwingUtilities.invokeLater(() -> {
             connectedPeerIds = new java.util.HashSet<>();
             for (PeerInfo p : peers) connectedPeerIds.add(p.id());
+            connectedPeers = peers;
+            // Đồng bộ trạng thái online: chấm xanh sidebar + phụ đề/chấm ở mọi tab chat 1-1.
+            sidebarPanel.setOnlineIds(connectedPeerIds);
             sidebarPanel.setPeers(peers);
+            for (Map.Entry<String, DirectChatPanel> e : directChats.entrySet()) {
+                e.getValue().setConnected(connectedPeerIds.contains(e.getKey()));
+            }
             infoPanel.setConnectedPeers(peers);
+            // Đồng bộ số thành viên trên header mọi tab nhóm khi có peer vào/ra (cùng nguồn với ChatInfoPanel).
+            for (GroupChatPanel panel : groupChats.values()) panel.setMembers(peers);
             if (!peers.isEmpty() && directChats.isEmpty()) onPeerSelected(peers.get(0));
         });
     }

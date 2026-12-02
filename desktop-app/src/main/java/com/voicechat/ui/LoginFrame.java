@@ -5,11 +5,14 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
+import java.awt.geom.Path2D;
 
 /**
  * VoiceLink LoginFrame: Màn hình đăng nhập phong cách VoiceLink hiện đại.
- * <p>Căn giữa một thẻ RoundedPanel bo góc lớn trên nền tổng thể sáng dịu mắt (C_APP_BG),
- * sử dụng RoundedTextField và RoundedButton full-width nổi bật.</p>
+ * <p>Bố cục chia đôi 50% - 50% (GridLayout(1,2,0,0), cửa sổ 1000 x 720 căn giữa màn hình):
+ * nửa trái là banner thương hiệu + linh vật vẽ bằng Java2D trên nền xanh xám #98B4CA;
+ * nửa phải giữ nguyên 100% thẻ RoundedPanel đăng nhập hiện tại trên nền kem #FBF8EE.
+ * Sử dụng RoundedTextField và RoundedButton full-width nổi bật.</p>
  */
 public final class LoginFrame extends JFrame {
 
@@ -32,17 +35,17 @@ public final class LoginFrame extends JFrame {
     private final JLabel                   lblError       = new JLabel(" ");
 
     public LoginFrame() {
-        super("VoiceLink P2P — Đăng nhập");
+        super("VoiceChat P2P — Đăng nhập");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(520, 720);
-        setMinimumSize(new Dimension(500, 700));
+        setSize(1000, 720);
+        setMinimumSize(new Dimension(940, 660));
         setLocationRelativeTo(null);
 
-        // Nền tổng thể sáng dịu mắt (Slate-50)
-        JPanel root = new JPanel(new GridBagLayout());
+        // Chia đôi màn hình 50% - 50%, khoảng cách 0 để 2 nửa liền mạch (không hở giữa).
+        JPanel root = new JPanel(new GridLayout(1, 2, 0, 0));
         root.setBackground(UiUtils.C_APP_BG);
-
-        root.add(buildLoginCard());
+        root.add(buildBanner());
+        root.add(buildRightColumn());
         setContentPane(root);
 
         // Đồng bộ trạng thái checkbox và 2 ô IP/Cổng máy chủ
@@ -67,6 +70,132 @@ public final class LoginFrame extends JFrame {
         tfLocalTcp.addActionListener(connectAction);
         tfLocalUdp.addActionListener(connectAction);
         btnConnect.addActionListener(connectAction);
+    }
+
+    // ── Bảng màu banner cột trái ─────────────────────────────────
+    private static final Color C_BANNER    = new Color(0x98, 0xB4, 0xCA); // xanh xám dịu
+    private static final Color C_BRAND_RED = new Color(0x9E, 0x2A, 0x32); // đỏ đậm thương hiệu
+    private static final Color C_INK       = new Color(0x3A, 0x1D, 0x20); // nâu đen
+    private static final Color C_CREAM     = new Color(0xFC, 0xF9, 0xF0); // trắng kem
+    private static final Color C_BRICK     = new Color(0xA8, 0x38, 0x3B); // đỏ gạch
+    private static final Color C_PLATE     = new Color(0xD4, 0xE0, 0xEB); // xanh nhạt
+    private static final Color C_BLUSH     = new Color(0xE6, 0xB8, 0xB8); // hồng nhạt
+    private static final Color C_SUBTEXT   = new Color(0x4A, 0x35, 0x37); // nâu xám
+    private static final Color C_DASH      = new Color(0xE8, 0xEF, 0xF5); // gạch đứt
+    private static final Color C_RIGHT_BG  = new Color(0xFB, 0xF8, 0xEE); // kem ấm cột phải
+
+    // ── Cột phải: form đăng nhập nguyên bản, căn giữa ────────────
+    private JPanel buildRightColumn() {
+        JPanel right = new JPanel(new GridBagLayout());
+        right.setBackground(C_RIGHT_BG);
+        right.add(buildLoginCard());
+        return right;
+    }
+
+    // ── Nửa trái (50%): banner giới thiệu & linh vật ─────────────
+    private JPanel buildBanner() {
+        JPanel banner = new JPanel(new BorderLayout(0, 12));
+        banner.setBackground(C_BANNER);
+        banner.setBorder(new EmptyBorder(26, 26, 16, 26));
+        banner.add(buildBrandRow(), BorderLayout.NORTH);
+        banner.add(buildBannerCenter(), BorderLayout.CENTER);
+        banner.add(buildDashStrip(), BorderLayout.SOUTH);
+        return banner;
+    }
+
+    /** Cụm thương hiệu góc trên bên trái: badge vuông bo tròn + tên VoiceChat P2P. */
+    private JPanel buildBrandRow() {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row.setOpaque(false);
+
+        JPanel badge = new JPanel() {
+            @Override protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                UiUtils.enableAntiAliasing(g2);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.setColor(C_BRAND_RED);
+                g2.fillRoundRect(0, 0, 36, 36, 10, 10);
+                g2.translate(8, 8);
+                g2.scale(20 / 24.0, 20 / 24.0);
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                Path2D wave = new Path2D.Double();
+                wave.moveTo(1, 12); wave.lineTo(4, 12); wave.lineTo(7, 7); wave.lineTo(10, 17);
+                wave.lineTo(13, 4); wave.lineTo(16, 20); wave.lineTo(19, 9); wave.lineTo(22, 12); wave.lineTo(23, 12);
+                g2.draw(wave);
+                g2.dispose();
+            }
+        };
+        badge.setOpaque(false);
+        badge.setPreferredSize(new Dimension(36, 36));
+        badge.setMinimumSize(new Dimension(36, 36));
+        badge.setMaximumSize(new Dimension(36, 36));
+        row.add(badge);
+
+        JLabel brand = new JLabel("VoiceChat P2P");
+        brand.setFont(UiTheme.SEMIBOLD_FONT.deriveFont(18f));
+        brand.setForeground(C_INK);
+        row.add(brand);
+        return row;
+    }
+
+    /** Khối giữa cột trái: linh vật + tiêu đề + phụ đề, căn giữa theo cả 2 trục. */
+    private JPanel buildBannerCenter() {
+        JPanel center = new JPanel();
+        center.setOpaque(false);
+        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
+
+        center.add(Box.createVerticalGlue());
+        MascotPanel mascot = new MascotPanel();
+        mascot.setAlignmentX(Component.CENTER_ALIGNMENT);
+        center.add(mascot);
+        center.add(Box.createVerticalStrut(20));
+
+        JLabel title1 = bannerLine("Nói chuyện trực tiếp,", UiTheme.SEMIBOLD_FONT.deriveFont(24f), C_INK);
+        JLabel title2 = bannerLine("ấm như ngồi cạnh nhau.", UiTheme.SEMIBOLD_FONT.deriveFont(24f), C_INK);
+        center.add(title1);
+        center.add(title2);
+        center.add(Box.createVerticalStrut(14));
+
+        JLabel sub = new JLabel(
+                "<html><div style='text-align:center;'>" +
+                "Gọi thoại và nhắn tin ngang hàng giữa các máy.</div></html>",
+                SwingConstants.CENTER);
+        sub.setFont(UiTheme.REGULAR_FONT.deriveFont(13f));
+        sub.setForeground(C_SUBTEXT);
+        sub.setAlignmentX(Component.CENTER_ALIGNMENT);
+        center.add(sub);
+        center.add(Box.createVerticalGlue());
+        return center;
+    }
+
+    private JLabel bannerLine(String text, Font font, Color color) {
+        JLabel lbl = new JLabel(text, SwingConstants.CENTER);
+        lbl.setFont(font);
+        lbl.setForeground(color);
+        lbl.setAlignmentX(Component.CENTER_ALIGNMENT);
+        return lbl;
+    }
+
+    /** Dải gạch đứt trang trí màu trắng kem mờ ở đáy cột trái. */
+    private JPanel buildDashStrip() {
+        JPanel strip = new JPanel() {
+            @Override protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                UiUtils.paintWithAntiAliasing(g, g2 -> {
+                    g2.setColor(C_DASH);
+                    for (int x = 4; x < getWidth() - 16; x += 20) {
+                        g2.fillRoundRect(x, 6, 14, 6, 3, 3);
+                    }
+                });
+            }
+        };
+        strip.setOpaque(false);
+        strip.setPreferredSize(new Dimension(0, 18));
+        strip.setMinimumSize(new Dimension(0, 18));
+        strip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));
+        return strip;
     }
 
     // ── Thẻ Card đăng nhập trung tâm ──────────────────────────────
@@ -103,7 +232,7 @@ public final class LoginFrame extends JFrame {
         card.add(Box.createVerticalStrut(10));
 
         // 2. Tiêu đề chính & Tiêu đề phụ
-        JLabel titleLbl = new JLabel("VoiceLink P2P", SwingConstants.CENTER);
+        JLabel titleLbl = new JLabel("VoiceChat P2P", SwingConstants.CENTER);
         titleLbl.setFont(UiUtils.F_TITLE_XL);
         titleLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
         titleLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -183,6 +312,123 @@ public final class LoginFrame extends JFrame {
         card.add(lblError);
 
         return card;
+    }
+
+    /**
+     * Linh vật VoiceLink vẽ bằng Java2D trong không gian tọa độ 300x300:
+     * bong bóng thoại, 2 ngôi sao lấp lánh, đĩa đệm, thân vòm trắng kem,
+     * tai nghe đỏ gạch, khuôn mặt và 2 sóng âm bên phải.
+     */
+    private static final class MascotPanel extends JPanel {
+        MascotPanel() {
+            setOpaque(false);
+            setPreferredSize(new Dimension(300, 300));
+            setMinimumSize(new Dimension(300, 300));
+            setMaximumSize(new Dimension(300, 300));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            UiUtils.enableAntiAliasing(g2);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            double scale = Math.min(getWidth() / 300.0, getHeight() / 300.0);
+            g2.translate((getWidth() - 300 * scale) / 2.0, (getHeight() - 300 * scale) / 2.0);
+            g2.scale(scale, scale);
+            drawMascot(g2);
+            g2.dispose();
+        }
+
+        private void drawMascot(Graphics2D g) {
+            // 1. Bong bóng thoại phía trên bên trái đầu nhân vật, đuôi chỉ xuống dưới bên phải
+            java.awt.geom.Area speechBubble = new java.awt.geom.Area(
+                    new java.awt.geom.RoundRectangle2D.Double(18, 8, 120, 46, 14, 14));
+            speechBubble.add(new java.awt.geom.Area(
+                    new java.awt.Polygon(new int[]{98, 126, 120}, new int[]{52, 52, 74}, 3)));
+
+            g.setColor(C_CREAM);
+            g.fill(speechBubble);
+            g.setColor(C_INK);
+            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(speechBubble);
+            g.setFont(UiTheme.SEMIBOLD_FONT.deriveFont(15f));
+            FontMetrics fm = g.getFontMetrics();
+            String hello = "Xin chào!";
+            g.drawString(hello, 18 + (120 - fm.stringWidth(hello)) / 2,
+                    8 + (46 - fm.getHeight()) / 2 + fm.getAscent());
+
+            // 2. Hai ngôi sao 4 cánh lấp lánh
+            g.setColor(C_BRICK);
+            g.fill(sparkle(54, 94, 13));
+            g.setColor(C_INK);
+            g.fill(sparkle(250, 74, 11));
+
+            // 3. Đĩa đệm elip dẹt bên dưới
+            g.setColor(C_PLATE);
+            g.fillOval(40, 206, 220, 54);
+            g.setColor(C_INK);
+            g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawOval(40, 206, 220, 54);
+
+            // 4. Thân nhân vật: khối vòm tròn trắng kem, đáy cong ngồi trên đĩa
+            Path2D body = new Path2D.Double();
+            body.moveTo(88, 220);
+            body.quadTo(88, 110, 150, 110);
+            body.quadTo(212, 110, 212, 220);
+            body.quadTo(150, 248, 88, 220);
+            body.closePath();
+            g.setColor(C_CREAM);
+            g.fill(body);
+            g.setColor(C_INK);
+            g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(body);
+
+            // 5. Tai nghe chụp đầu: quai vòng đỏ gạch ôm đỉnh đầu (viền nâu đen)
+            g.setStroke(new BasicStroke(13f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(C_INK);
+            g.drawArc(78, 104, 144, 76, 180, -180);
+            g.setStroke(new BasicStroke(9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(C_BRICK);
+            g.drawArc(78, 104, 144, 76, 180, -180);
+
+            // 6. Hai củ tai hình bán nguyệt bo tròn áp hai bên má
+            g.setColor(C_BRICK);
+            g.fillRoundRect(66, 140, 28, 46, 13, 13);
+            g.fillRoundRect(206, 140, 28, 46, 13, 13);
+            g.setColor(C_INK);
+            g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawRoundRect(66, 140, 28, 46, 13, 13);
+            g.drawRoundRect(206, 140, 28, 46, 13, 13);
+
+            // 7. Khuôn mặt: 2 mắt chấm, má hồng, miệng cười chữ u
+            g.setColor(C_INK);
+            g.fillOval(126, 164, 14, 14);
+            g.fillOval(160, 164, 14, 14);
+            g.setColor(C_BLUSH);
+            g.fillOval(112, 190, 15, 12);
+            g.fillOval(173, 190, 15, 12);
+            g.setColor(C_INK);
+            g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawArc(141, 180, 18, 16, 0, -180);
+
+            // 8. 2 sóng âm tỏa ra bên phải củ tai phải
+            g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawArc(240, 146, 22, 42, -70, 140);
+            g.drawArc(254, 138, 34, 58, -70, 140);
+        }
+
+        /** Ngôi sao 4 cánh lấp lánh (đường cong xiên qua tâm). */
+        private static Path2D sparkle(double cx, double cy, double r) {
+            double w = r * 0.22;
+            Path2D p = new Path2D.Double();
+            p.moveTo(cx, cy - r);
+            p.quadTo(cx + w, cy - w, cx + r, cy);
+            p.quadTo(cx + w, cy + w, cx, cy + r);
+            p.quadTo(cx - w, cy + w, cx - r, cy);
+            p.quadTo(cx - w, cy - w, cx, cy - r);
+            p.closePath();
+            return p;
+        }
     }
 
     private JPanel buildTwoColumnRow(JPanel left, JPanel right) {
