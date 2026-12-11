@@ -57,9 +57,13 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
     private boolean                 callScreenVisible = false;
 
     public ChatFrame(String localUsername) {
+        this(localUsername, localUsername);
+    }
+
+    public ChatFrame(String localUsername, String localUserId) {
         super("VoiceChat P2P — " + localUsername);
         this.localUsername = localUsername;
-        this.localUserId = localUsername;
+        this.localUserId = localUserId;
         initUi();
     }
 
@@ -96,6 +100,8 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
 
     private com.voicechat.integration.AppCoordinator app;
     private com.voicechat.integration.CallCoordinator calls;
+    private com.voicechat.integration.GroupChatCoordinator groupChat;
+    private boolean serverGroupMode;
     private IncomingCallDialog incomingDialog;
 
     public void bindApp(com.voicechat.integration.AppCoordinator app) {
@@ -104,6 +110,16 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         sidebarPanel.setPeers(java.util.List.of());
         demoRooms.clear();
         sidebarPanel.setRooms(java.util.List.of());
+    }
+
+    public void bindGroupChat(com.voicechat.integration.GroupChatCoordinator groupChat) {
+        this.groupChat = java.util.Objects.requireNonNull(groupChat);
+        this.serverGroupMode = true;
+        this.calls = null;
+        this.app = null;
+        demoRooms.clear();
+        sidebarPanel.setPeers(List.of());
+        sidebarPanel.setRooms(List.of());
     }
 
     private JPanel buildWorkspaces() {
@@ -252,6 +268,7 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         groupChats.get(room.id()).setMembers(connectedPeers);
         activeChatCard = cardKey;
         cardLayout.show(contentPanel, cardKey);
+        if (serverGroupMode && groupChat != null) groupChat.selectRoom(room);
     }
 
     @Override
@@ -314,7 +331,10 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         UiUtils.RoundedButton no = new UiUtils.RoundedButton("No", UiUtils.C_SIDEBAR_LIGHT, UiUtils.C_TEXT_PRIMARY, 12);
         no.addActionListener(e -> dialog.dispose());
         UiUtils.RoundedButton yes = new UiUtils.RoundedButton("Yes", UiUtils.C_DANGER, Color.WHITE, 12);
-        yes.addActionListener(e -> dialog.dispose());
+        yes.addActionListener(e -> {
+            dialog.dispose();
+            if (serverGroupMode && groupChat != null) groupChat.changeMembership(false);
+        });
         buttons.add(no);
         buttons.add(yes);
         card.add(buttons, BorderLayout.SOUTH);
@@ -391,14 +411,16 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
         okBtn.addActionListener(e -> {
             String roomName = nameField.getText().trim();
             if (!roomName.isEmpty()) {
-                RoomInfo newRoom = new RoomInfo(
-                        "room_" + System.currentTimeMillis(),
-                        roomName,
-                        localUserId);
-                demoRooms.add(newRoom);
-                sidebarPanel.setRooms(new ArrayList<>(demoRooms));
                 dialog.dispose();
-                onRoomSelected(newRoom);
+                if (serverGroupMode && groupChat != null) {
+                    groupChat.createRoom(roomName);
+                } else {
+                    RoomInfo newRoom = new RoomInfo(
+                            "room_" + System.currentTimeMillis(), roomName, localUserId);
+                    demoRooms.add(newRoom);
+                    sidebarPanel.setRooms(new ArrayList<>(demoRooms));
+                    onRoomSelected(newRoom);
+                }
             }
         });
 
@@ -440,6 +462,10 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
 
     private GroupChatPanel.ActionCallback buildGroupCallback() {
         return (room, text) -> {
+            if (serverGroupMode && groupChat != null) {
+                groupChat.sendText(room.id(), text);
+                return;
+            }
             ChatMessage msg = new ChatMessage(
                     UUID.randomUUID().toString(),
                     room.id(),
@@ -528,6 +554,49 @@ public final class ChatFrame extends JFrame implements SidebarPanel.SelectionLis
 
     public void setRooms(List<RoomInfo> rooms) {
         SwingUtilities.invokeLater(() -> sidebarPanel.setRooms(rooms));
+    }
+
+    public void onGroupView(com.voicechat.group.GroupProtocol.View data) {
+        if (!serverGroupMode || data == null) return;
+        SwingUtilities.invokeLater(() -> {
+            demoRooms.clear();
+            if (data.rooms() != null) demoRooms.addAll(data.rooms());
+            sidebarPanel.setRooms(new ArrayList<>(demoRooms));
+            if (data.room() == null) return;
+            RoomInfo room = demoRooms.stream().filter(r -> r.id().equals(data.room()))
+                    .findFirst().orElse(null);
+            if (room == null) return;
+            GroupChatPanel panel = groupChats.get(room.id());
+            if (panel == null) {
+                onRoomSelected(room);
+                panel = groupChats.get(room.id());
+            }
+            List<PeerInfo> members = data.members() == null ? List.of() : data.members();
+            connectedPeers = members;
+            panel.setMembers(members);
+            infoPanel.setConnectedPeers(members);
+            infoPanel.showRoom(room);
+            List<ChatMessage> messages = data.history() == null ? List.of() : data.history().stream()
+                    .map(line -> new ChatMessage(line.id(), room.id(), line.senderId(), line.text(),
+                            Instant.parse(line.at())))
+                    .toList();
+            panel.loadHistory(messages);
+        });
+    }
+
+    public void onGroupRoomCreated(RoomInfo room) {
+        if (!serverGroupMode || room == null) return;
+        SwingUtilities.invokeLater(() -> {
+            if (demoRooms.stream().noneMatch(existing -> existing.id().equals(room.id()))) demoRooms.add(room);
+            sidebarPanel.setRooms(new ArrayList<>(demoRooms));
+            onRoomSelected(room);
+        });
+    }
+
+    public void onGroupError(String message) { error(message); }
+
+    public void onGroupSendFailed(String roomId, String text) {
+        error("Không gửi được tin nhắn. Hãy kiểm tra kết nối và trạng thái tham gia phòng.");
     }
 
     public void onCallEnded() {

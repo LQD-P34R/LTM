@@ -54,6 +54,7 @@ public final class GroupChatCoordinator implements AutoCloseable {
         });
 
         refresh.start();
+        fetch("view", "", 0);
     }
 
     public void selectRoom(RoomInfo room) {
@@ -62,7 +63,8 @@ public final class GroupChatCoordinator implements AutoCloseable {
         }
 
         resetSelection(Objects.requireNonNull(room), false);
-        fetch("view", "", 0);
+        // Selecting a server room joins it (idempotently) before the user sends.
+        fetch("join", "", 0);
     }
 
     public void showDirectChat() {

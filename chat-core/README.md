@@ -83,8 +83,8 @@ Chọn **Chat nhóm qua máy chủ**, nhập tên hồ sơ riêng, IP máy chủ
 Mỗi client nhóm có kết nối TCP riêng; không cần cấu hình cổng TCP/UDP P2P
 trong chế độ này.
 
-Một người tạo nhóm bằng nút **+**. Những người còn lại chọn phòng,
-bấm **Tham gia**, rồi nhắn tin. Sau khi **Rời phòng**, người dùng không thể
+Một người tạo nhóm bằng nút **+**. Những người còn lại chọn phòng để tham gia,
+rồi nhắn tin. Sau khi **Rời nhóm**, người dùng không thể
 gửi tin hoặc đọc lịch sử phòng đó cho đến khi tham gia lại.
 
 Máy chủ giữ các bảng `users`, `rooms`, `members`, `messages` trong

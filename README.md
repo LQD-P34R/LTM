@@ -43,8 +43,8 @@ desktop-app -> network-core
 
 ## Tải bản chạy sẵn
 
-[Tải bộ cài Windows VoiceLink-1.0.exe](https://github.com/LQD-P34R/LTM/raw/refs/heads/main/installer/VoiceLink-1.0.exe)
-(khoảng 70 MB). Chạy file này và làm theo hướng dẫn cài đặt, sau đó mở VoiceLink
+[Tải bộ cài Windows VoiceLink-1.1.0.exe](https://github.com/LQD-P34R/LTM/raw/refs/heads/main/installer/VoiceLink-1.1.0.exe)
+(khoảng 72 MB). Chạy file này và làm theo hướng dẫn cài đặt, sau đó mở VoiceLink
 từ shortcut hoặc Start Menu. Bộ cài đã kèm Java; máy khách không cần cài Java,
 Maven hay WiX và không cần clone dự án. Dùng cùng bản cài trên cả hai máy,
 rồi cấu hình IP và cổng theo hướng dẫn bên dưới.
@@ -60,8 +60,9 @@ java -jar "C:\VoiceChat\VoiceLink.jar"
 ```
 
 Dùng cùng bản JAR trên cả hai máy và cấu hình kết nối theo phần bên dưới.
-Thư mục `target` được Git bỏ qua; bản đóng gói để chia sẻ trên GitHub là
-`lib/VoiceLink.jar`.
+Thư mục `target` và `dist` được Git bỏ qua. Bản JAR để chia sẻ là
+`lib/VoiceLink.jar`; app-image Windows là `dist/VoiceLink` và bộ cài là
+`installer/VoiceLink-1.1.0.exe`.
 
 ## Build và mở ứng dụng
 
@@ -123,9 +124,9 @@ java -jar desktop-app/target/desktop-app-1.0-SNAPSHOT-all.jar
 1. Chọn **Chat nhóm qua máy chủ**.
 2. Nhập tên hồ sơ riêng, IP máy chủ (`127.0.0.1` khi chạy cùng máy) và TCP
    `5000`. Các ô cổng P2P của máy này sẽ bị vô hiệu hóa.
-3. Một người tạo nhóm bằng nút **+** trong sidebar. Người khác chọn nhóm
-   và bấm **Tham gia** trước khi gửi tin.
-4. Dùng **Rời phòng** để rời nhóm. Mục **Lịch sử** chỉ lấy tin từ các phòng
+3. Một người tạo nhóm bằng nút **+** trong sidebar. Nhóm được lưu trên máy chủ
+   và xuất hiện ở các client khác; chọn nhóm để tham gia.
+4. Dùng **Rời nhóm** để rời phòng. Mục **Lịch sử** chỉ lấy tin từ các phòng
    người dùng hiện còn tham gia; dùng **Cũ hơn / Mới hơn** để chuyển trang.
 
 Máy chủ lưu `voicechat.db` trong thư mục chạy. Client lấy cập nhật khoảng

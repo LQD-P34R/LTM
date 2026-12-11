@@ -487,9 +487,14 @@ public final class LoginFrame extends JFrame {
     }
 
     private void updateRemoteFieldsEnabled() {
-        boolean remoteEditable = tfUsername.isEnabled() && !chkWaitForPeer.isSelected();
+        boolean formEnabled = tfUsername.isEnabled();
+        boolean groupMode = chkGroupServer.isSelected();
+        boolean remoteEditable = formEnabled && !chkWaitForPeer.isSelected();
         tfIp.setEnabled(remoteEditable);
         tfPort.setEnabled(remoteEditable);
+        tfLocalTcp.setEnabled(formEnabled && !groupMode);
+        tfLocalUdp.setEnabled(formEnabled && !groupMode);
+        chkWaitForPeer.setEnabled(formEnabled && !groupMode);
     }
 
     // ── Logic kết nối ─────────────────────────────────────────────
@@ -499,6 +504,7 @@ public final class LoginFrame extends JFrame {
 
         String username    = tfUsername.getText().trim();
         String ip          = tfIp.getText().trim();
+        boolean groupMode  = chkGroupServer.isSelected();
         boolean waitForPeer = chkWaitForPeer.isSelected();
 
         // Validate username
@@ -526,16 +532,37 @@ public final class LoginFrame extends JFrame {
             remoteTcp = parsedRemotePort;
         }
 
-        // Validate local TCP & UDP ports
-        Integer localTcp = parsePort(tfLocalTcp, "TCP máy này");
-        if (localTcp == null) return;
-
-        Integer localUdp = parsePort(tfLocalUdp, "UDP máy này");
-        if (localUdp == null) return;
-
         setFormEnabled(false);
         progress.setVisible(true);
         try {
+            if (groupMode) {
+                com.voicechat.integration.GroupDesktopSession.open(username, ip, remoteTcp,
+                        () -> {
+                            progress.setVisible(false);
+                            dispose();
+                        },
+                        error -> {
+                            progress.setVisible(false);
+                            setFormEnabled(true);
+                            showError("Không thể kết nối: " + error.getMessage());
+                        });
+                return;
+            }
+
+            // Validate local TCP & UDP ports only for direct P2P mode.
+            Integer localTcp = parsePort(tfLocalTcp, "TCP máy này");
+            if (localTcp == null) {
+                setFormEnabled(true);
+                progress.setVisible(false);
+                return;
+            }
+            Integer localUdp = parsePort(tfLocalUdp, "UDP máy này");
+            if (localUdp == null) {
+                setFormEnabled(true);
+                progress.setVisible(false);
+                return;
+            }
+
             DesktopSession session = new DesktopSession(username);
             session.open(localTcp, localUdp, waitForPeer, ip, remoteTcp,
                     () -> {
