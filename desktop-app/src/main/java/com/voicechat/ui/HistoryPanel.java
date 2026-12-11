@@ -1,151 +1,189 @@
 package com.voicechat.ui;
 
 import com.voicechat.common.model.ChatMessage;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.MatteBorder;
-import javax.swing.table.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
-/**
- * VoiceLink HistoryPanel: Giao diện xem lịch sử cuộc trò chuyện phẳng hiện đại,
- * loại bỏ hoàn toàn các đường kẻ lưới thô cứng mặc định của JTable.
- */
+/** Visual call and message history cards, without Swing's default table. */
 public final class HistoryPanel extends JPanel {
-
-    private static final DateTimeFormatter DT_FMT =
-            DateTimeFormatter.ofPattern("dd/MM  HH:mm").withZone(ZoneId.systemDefault());
-
-    private static final String[] COLUMNS =
-            {"Thời gian", "Người gửi", "Phòng / Peer", "Nội dung"};
-
-    private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
-        @Override public boolean isCellEditable(int r, int c) { return false; }
-    };
-    private final JTable table    = new JTable(tableModel);
+    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM  HH:mm").withZone(ZoneId.systemDefault());
     private final JLabel countLbl = new JLabel("0 tin nhắn");
-    private List<ChatMessage> allMessages = new ArrayList<>();
+    private final JPanel messagesList = new JPanel();
+    private final JPanel callsList = new JPanel();
+    private final JPanel callFilters = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+    private final JTextField search = new UiUtils.RoundedTextField("Tìm trong lịch sử...");
+    private final List<ChatMessage> allMessages = new ArrayList<>();
+    private String callFilter = "Tất cả";
+    private Consumer<String> conversationListener = id -> {};
 
     public HistoryPanel() {
-        setLayout(new BorderLayout());
-        setBackground(UiUtils.C_APP_BG);
-        add(buildHeader(), BorderLayout.NORTH);
-        add(buildTable(),  BorderLayout.CENTER);
+        initUi();
+        bindEvents();
     }
 
-    // ── Header phẳng hiện đại ─────────────────────────────────────
+    /** Dựng giao diện: tiêu đề + 2 cột thẻ (gọi gần đây / tin nhắn gần đây). */
+    private void initUi() {
+        setLayout(new BorderLayout(0, 16));
+        setBackground(UiUtils.C_APP_BG);
+        setBorder(new EmptyBorder(20, 24, 20, 24));
+        add(buildHeader(), BorderLayout.NORTH);
+
+        JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0));
+        columns.setOpaque(false);
+        columns.add(buildCallsCard());
+        columns.add(buildMessagesCard());
+        add(columns, BorderLayout.CENTER);
+    }
+
+    /** Gắn sự kiện: gõ trong ô tìm kiếm là lọc lại danh sách tin nhắn ngay. */
+    private void bindEvents() {
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { refreshMessages(); }
+            public void removeUpdate(DocumentEvent e) { refreshMessages(); }
+            public void changedUpdate(DocumentEvent e) { refreshMessages(); }
+        });
+    }
+
+    public void setConversationListener(Consumer<String> listener) {
+        conversationListener = listener == null ? id -> {} : listener;
+    }
+
     private JPanel buildHeader() {
-        JPanel header = new JPanel(new BorderLayout(14, 0));
-        header.setBackground(UiUtils.C_CARD_BG);
-        header.setBorder(BorderFactory.createCompoundBorder(
-                new MatteBorder(0, 0, 1, 0, UiUtils.C_BORDER),
-                new EmptyBorder(16, 24, 16, 24)
-        ));
-
-        JPanel left = new JPanel(new GridLayout(2, 1, 0, 4));
-        left.setOpaque(false);
-
-        JLabel titleLbl = new JLabel("Lịch sử cuộc trò chuyện",UiIcon.HISTORY,SwingConstants.LEADING);
-        titleLbl.setFont(UiUtils.F_TITLE_LG);
-        titleLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
-
-        countLbl.setFont(UiUtils.F_SMALL);
-        countLbl.setForeground(UiUtils.C_TEXT_MUTED);
-
-        left.add(titleLbl);
-        left.add(countLbl);
-        header.add(left, BorderLayout.WEST);
-
-        UiUtils.RoundedButton clearBtn = new UiUtils.RoundedButton(
-                "Xoá hiển thị", UiUtils.C_SIDEBAR_LIGHT, UiUtils.C_DANGER, UiUtils.ARC_SM);
-        clearBtn.setPreferredSize(new Dimension(110, 34));
-        clearBtn.addActionListener(e -> clearHistory());
-        header.add(clearBtn, BorderLayout.EAST);
-
+        JPanel header = new JPanel(new BorderLayout()); header.setOpaque(false);
+        JPanel title = new JPanel(); title.setOpaque(false); title.setLayout(new BoxLayout(title, BoxLayout.Y_AXIS));
+        JLabel heading = new JLabel("Lịch sử", new AppIcons(AppIcons.Kind.HISTORY, 20, UiUtils.C_PRIMARY_TEXT), SwingConstants.LEFT);
+        heading.setFont(UiUtils.F_TITLE_XL); heading.setForeground(UiUtils.C_TEXT_PRIMARY);
+        countLbl.setFont(UiUtils.F_SMALL); countLbl.setForeground(UiUtils.C_TEXT_MUTED);
+        JLabel subtitle=sectionTitle("Cuộc gọi và tin nhắn gần đây của bạn");
+        subtitle.setFont(UiUtils.F_SMALL); subtitle.setForeground(UiUtils.C_TEXT_MUTED);
+        title.add(heading); title.add(Box.createVerticalStrut(3)); title.add(subtitle); title.add(countLbl);
+        header.add(title, BorderLayout.WEST);
+        search.setPreferredSize(new Dimension(260,36));
+        JPanel searchRow=new JPanel(new BorderLayout()); searchRow.setOpaque(false);
+        JLabel icon=new JLabel(new AppIcons(AppIcons.Kind.SEARCH,16,UiUtils.C_TEXT_MUTED));
+        icon.setBorder(new EmptyBorder(0,10,0,6)); searchRow.add(icon,BorderLayout.WEST); searchRow.add(search,BorderLayout.CENTER);
+        header.add(searchRow,BorderLayout.EAST);
         return header;
     }
 
-    // ── Table phẳng (không viền lưới thô) ─────────────────────────
-    private JScrollPane buildTable() {
-        table.setFont(UiUtils.F_BODY);
-        table.setRowHeight(42);
-        table.setShowGrid(false); // Loại bỏ đường kẻ lưới thô của Swing mặc định
-        table.setIntercellSpacing(new Dimension(0, 0));
-        table.setSelectionBackground(UiUtils.C_SELECTED_BG);
-        table.setSelectionForeground(UiUtils.C_PRIMARY);
-        table.setFillsViewportHeight(true);
-        table.setBackground(UiUtils.C_CARD_BG);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+    private JPanel buildCallsCard() {
+        JPanel card = card(); card.setLayout(new BorderLayout(0, 10)); card.setBorder(new EmptyBorder(16, 16, 16, 16));
+        JLabel title = sectionTitle("Cuộc gọi gần đây"); card.add(title, BorderLayout.NORTH);
+        JPanel body = new JPanel(new BorderLayout(0, 10)); body.setOpaque(false);
+        callFilters.setOpaque(false);
+        refreshCallFilters();
+        body.add(callFilters, BorderLayout.NORTH);
+        callsList.setOpaque(false); callsList.setLayout(new BoxLayout(callsList, BoxLayout.Y_AXIS));
+        JScrollPane scroll = new JScrollPane(callsList); styleScroll(scroll); body.add(scroll, BorderLayout.CENTER);
+        card.add(body, BorderLayout.CENTER); return card;
+    }
 
-        TableColumnModel colModel = table.getColumnModel();
-        colModel.getColumn(0).setPreferredWidth(120);
-        colModel.getColumn(1).setPreferredWidth(120);
-        colModel.getColumn(2).setPreferredWidth(140);
-        colModel.getColumn(3).setPreferredWidth(520);
-
-        // Header bảng phẳng hiện đại
-        JTableHeader th = table.getTableHeader();
-        th.setFont(UiUtils.F_SMALL_BOLD);
-        th.setBackground(UiUtils.C_SIDEBAR_LIGHT);
-        th.setForeground(UiUtils.C_TEXT_MUTED);
-        th.setBorder(new MatteBorder(0, 0, 1, 0, UiUtils.C_BORDER));
-        th.setPreferredSize(new Dimension(0, 36));
-        th.setReorderingAllowed(false);
-
-        // Renderer từng dòng với padding rộng rãi và màu nền xen kẽ nhẹ
-        DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object val,
-                    boolean isSel, boolean hasFocus, int row, int col) {
-                super.getTableCellRendererComponent(t, val, isSel, hasFocus, row, col);
-                setBorder(new EmptyBorder(0, 16, 0, 16));
-                setFont(UiUtils.F_BODY);
-                if (isSel) {
-                    setBackground(UiUtils.C_SELECTED_BG);
-                    setForeground(UiUtils.C_PRIMARY);
-                } else {
-                    setBackground(row % 2 == 0 ? Color.WHITE : UiUtils.C_APP_BG);
-                    setForeground(col == 3 ? UiUtils.C_TEXT_PRIMARY : UiUtils.C_TEXT_MUTED);
-                }
-                return this;
-            }
-        };
-        for (int i = 0; i < COLUMNS.length; i++) {
-            table.getColumnModel().getColumn(i).setCellRenderer(renderer);
+    private void refreshCallFilters() {
+        callFilters.removeAll();
+        for (String filter : List.of("Tất cả", "Cuộc gọi đi", "Cuộc gọi đến", "Cuộc gọi nhỡ")) {
+            UiUtils.RoundedButton pill = new UiUtils.RoundedButton(filter,
+                    filter.equals(callFilter) ? UiUtils.C_PRIMARY_LIGHT : UiUtils.C_SIDEBAR_LIGHT,
+                    filter.equals(callFilter) ? UiUtils.C_PRIMARY_TEXT : UiUtils.C_TEXT_MUTED, UiUtils.ARC_XL);
+            pill.setFont(UiUtils.F_SMALL); pill.setMargin(new Insets(4, 8, 4, 8));
+            pill.setBorder(new EmptyBorder(4, 6, 4, 6));
+            pill.addActionListener(e -> { callFilter = filter; refreshCallFilters(); refreshCalls(); }); callFilters.add(pill);
         }
+        callFilters.revalidate(); callFilters.repaint();
+    }
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(null);
-        scroll.setBackground(UiUtils.C_APP_BG);
-        scroll.getViewport().setBackground(UiUtils.C_APP_BG);
-        return scroll;
+    private JPanel buildMessagesCard() {
+        JPanel card = card(); card.setLayout(new BorderLayout(0, 12)); card.setBorder(new EmptyBorder(16, 16, 16, 16));
+        JPanel top = new JPanel(); top.setOpaque(false); top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
+        JLabel title=sectionTitle("Lịch sử tin nhắn"); title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel subtitle=sectionTitle("Mở một cuộc trò chuyện để xem lại toàn bộ");
+        subtitle.setFont(UiUtils.F_SMALL); subtitle.setForeground(UiUtils.C_TEXT_MUTED); subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(title); top.add(Box.createVerticalStrut(3)); top.add(subtitle); card.add(top, BorderLayout.NORTH);
+        messagesList.setOpaque(false); messagesList.setLayout(new BoxLayout(messagesList, BoxLayout.Y_AXIS));
+        JScrollPane scroll = new JScrollPane(messagesList); styleScroll(scroll); card.add(scroll, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JPanel card() {
+        UiUtils.RoundedPanel panel = new UiUtils.RoundedPanel(16, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
+        panel.setOpaque(false); return panel;
+    }
+    private JLabel sectionTitle(String text) {
+        JLabel label = new JLabel(text); label.setFont(UiUtils.F_HEADING); label.setForeground(UiUtils.C_TEXT_PRIMARY); return label;
+    }
+    private void styleScroll(JScrollPane scroll) {
+        scroll.setBorder(null); scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.getViewport().setOpaque(false); scroll.setOpaque(false);
+    }
+
+    /** Vẽ lại danh sách cuộc gọi (hiện chỉ có các bản ghi thêm bằng addCallRecord). */
+    private void refreshCalls() {
+        callsList.removeAll();
+        callsList.revalidate();
+        callsList.repaint();
     }
 
     public void loadHistory(List<ChatMessage> messages) {
-        this.allMessages = new ArrayList<>(messages);
-        tableModel.setRowCount(0);
-        for (ChatMessage msg : messages) {
-            tableModel.addRow(new Object[]{
-                DT_FMT.format(msg.sentAt()),
-                msg.senderId(),
-                msg.roomId().isEmpty() ? "Chat 1-1" : msg.roomId(),
-                msg.text()
-            });
+        allMessages.clear(); allMessages.addAll(messages); countLbl.setText(messages.size() + " tin nhắn"); refreshMessages();
+    }
+    private void refreshMessages() {
+        messagesList.removeAll(); String query = search.getText().trim().toLowerCase();
+        for (ChatMessage msg : allMessages) {
+            if (!query.isEmpty() && !msg.senderId().toLowerCase().contains(query) && !msg.text().toLowerCase().contains(query)) continue;
+            UiUtils.RoundedPanel item = new UiUtils.RoundedPanel(12, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
+            item.setLayout(new BorderLayout(10, 0)); item.setBorder(new EmptyBorder(14, 14, 14, 14));
+            item.add(new UiUtils.AvatarBadge(msg.senderId(), 38, false, false, true), BorderLayout.WEST);
+            JPanel text = new JPanel(); text.setOpaque(false); text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+            JLabel who = new JLabel(msg.senderId()); who.setFont(UiUtils.F_BODY_BOLD); who.setForeground(UiUtils.C_TEXT_PRIMARY);
+            who.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+            JLabel preview = new JLabel(msg.text()); preview.setFont(UiUtils.F_SMALL); preview.setForeground(UiUtils.C_TEXT_MUTED);
+            preview.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+            JLabel date = new JLabel(DT_FMT.format(msg.sentAt())); date.setFont(UiUtils.F_SMALL); date.setForeground(UiUtils.C_TEXT_HINT);
+            text.add(who); text.add(Box.createVerticalStrut(3)); text.add(preview); text.add(Box.createVerticalStrut(3)); text.add(date);
+            item.add(text, BorderLayout.CENTER); item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            item.addMouseListener(new java.awt.event.MouseAdapter() { @Override public void mouseClicked(java.awt.event.MouseEvent e) { conversationListener.accept(msg.roomId()); } });
+            item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 82)); messagesList.add(item); messagesList.add(Box.createVerticalStrut(8));
         }
-        countLbl.setText(messages.size() + " tin nhắn");
+        if (messagesList.getComponentCount() == 0) {
+            JLabel empty = new JLabel(allMessages.isEmpty() ? "Chưa có lịch sử tin nhắn" : "Không tìm thấy kết quả");
+            empty.setForeground(UiUtils.C_TEXT_MUTED); empty.setBorder(new EmptyBorder(18, 6, 18, 6)); messagesList.add(empty);
+        }
+        messagesList.revalidate(); messagesList.repaint();
     }
 
-    public void clearHistory() {
-        tableModel.setRowCount(0);
-        countLbl.setText("0 tin nhắn");
-    }
-
-    public int getRowCount() {
-        return tableModel.getRowCount();
+    /** Thêm một bản ghi cuộc gọi vào đầu danh sách: avatar + hướng (icon vector) + giờ + thời lượng. */
+    public void addCallRecord(String peerName, AppIcons.Kind directionIcon, String direction, String duration) {
+        SwingUtilities.invokeLater(() -> {
+            JPanel card = new UiUtils.RoundedPanel(12, UiUtils.C_CARD_BG, UiUtils.C_BORDER, true);
+            card.setLayout(new BorderLayout(12, 0));
+            card.setBorder(new EmptyBorder(10, 14, 10, 14));
+            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+            card.add(new UiUtils.AvatarBadge(peerName, 36, false, true, true), BorderLayout.WEST);
+            JPanel mid = new JPanel(); mid.setOpaque(false); mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
+            JLabel nameLbl = new JLabel(peerName); nameLbl.setFont(UiUtils.F_HEADING); nameLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
+            nameLbl.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+            JLabel dirLbl = new JLabel(direction, new AppIcons(directionIcon, 12, UiUtils.C_PRIMARY_TEXT), SwingConstants.LEFT);
+            dirLbl.setFont(UiUtils.F_SMALL); dirLbl.setForeground(UiUtils.C_PRIMARY_TEXT);
+            dirLbl.setIconTextGap(4);
+            dirLbl.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+            mid.add(nameLbl); mid.add(dirLbl); card.add(mid, BorderLayout.CENTER);
+            JPanel right = new JPanel(); right.setOpaque(false); right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
+            String timeStr = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            JLabel timeLbl = new JLabel("Hôm nay, " + timeStr); timeLbl.setFont(UiUtils.F_SMALL); timeLbl.setForeground(UiUtils.C_TEXT_MUTED);
+            JLabel durLbl = new JLabel(duration); durLbl.setFont(UiUtils.F_SMALL); durLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
+            right.add(timeLbl); right.add(durLbl); card.add(right, BorderLayout.EAST);
+            callsList.add(card, 0);
+            callsList.add(Box.createVerticalStrut(8), 1);
+            callsList.revalidate();
+            callsList.repaint();
+        });
     }
 }

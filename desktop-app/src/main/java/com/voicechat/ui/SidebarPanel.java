@@ -15,45 +15,59 @@ import java.util.List;
 
 /**
  * VoiceLink SidebarPanel: Thanh bên danh bạ và nhóm chat phong cách VoiceLink.
- * <p>
- * Chiều rộng 260px, nền trắng tinh (C_CARD_BG), viền phải mảnh 1px (C_BORDER).
- * Các mục chat bo góc 10px, có AvatarBadge với màu pastel và chấm trạng thái
- * Online/Offline.
- * </p>
+ * <p>Chiều rộng 260px, nền trắng tinh (C_CARD_BG), viền phải mảnh 1px (C_BORDER).
+ * Các mục chat bo góc 10px, có AvatarBadge với màu pastel và chấm trạng thái Online/Offline.</p>
  */
 public final class SidebarPanel extends JPanel {
 
     // ── Callback giao tiếp với ChatFrame ─────────────────────────
     public interface SelectionListener {
         void onPeerSelected(PeerInfo peer);
-
         void onRoomSelected(RoomInfo room);
-
         void onHistoryRequested();
-
         void onCreateGroupRequested();
     }
 
     // ── State ─────────────────────────────────────────────────────
     private final SelectionListener listener;
-    private final JPanel peerListPanel = new JPanel();
-    private final JPanel roomListPanel = new JPanel();
+    private final JPanel            peerListPanel = new JPanel();
+    private final JPanel            roomListPanel = new JPanel();
     private final UiUtils.RoundedTextField searchField = new UiUtils.RoundedTextField("Tìm bạn bè hoặc nhóm...");
-    private List<PeerInfo> allPeers = new ArrayList<>();
-    private List<RoomInfo> allRooms = new ArrayList<>();
-    private Object selectedItem = null; // PeerInfo | RoomInfo
+    private List<PeerInfo>          allPeers      = new ArrayList<>();
+    /** ID các peer đang kết nối TCP/P2P — nguồn chấm trạng thái xanh (cùng với ChatFrame.setPeers). */
+    private java.util.Set<String>   onlineIds     = java.util.Collections.emptySet();
+    private List<RoomInfo>          allRooms      = new ArrayList<>();
+    private Object                  selectedItem  = null; // PeerInfo | RoomInfo
+    private enum FilterMode { ALL, FRIENDS, GROUPS }
+    private FilterMode filterMode = FilterMode.ALL;
+    private final JPanel filterTabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
 
     public SidebarPanel(SelectionListener listener) {
         this.listener = listener;
+        initUi();
+    }
+
+    /** Dựng thanh bên: thanh tiêu đề + tìm kiếm + tabs lọc ở trên, danh sách cuộn ở giữa. */
+    private void initUi() {
         setLayout(new BorderLayout());
         setBackground(UiUtils.C_CARD_BG);
-        setPreferredSize(new Dimension(260, 0));
+        setPreferredSize(new Dimension(280, 0));
+        setMinimumSize(new Dimension(280, 0));
         // Đường kẻ mảnh 1px ngăn cách cột bên phải
         setBorder(new MatteBorder(0, 0, 0, 1, UiUtils.C_BORDER));
 
-        add(buildTopBar(), BorderLayout.NORTH);
+        add(buildTopBar(),         BorderLayout.NORTH);
         add(buildScrollableList(), BorderLayout.CENTER);
-        add(buildBottomToolbar(), BorderLayout.SOUTH);
+        bindEvents();
+    }
+
+    /** Gắn sự kiện: gõ trong ô tìm kiếm lọc danh sách bạn bè + nhóm theo thời gian thực. */
+    private void bindEvents() {
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e)  { applyFilter(searchField.getText().trim().toLowerCase()); }
+            @Override public void removeUpdate(DocumentEvent e)  { applyFilter(searchField.getText().trim().toLowerCase()); }
+            @Override public void changedUpdate(DocumentEvent e) { applyFilter(searchField.getText().trim().toLowerCase()); }
+        });
     }
 
     // ── Top bar: Tiêu đề + Nút Tạo nhóm + Search box ──────────────
@@ -62,36 +76,24 @@ public final class SidebarPanel extends JPanel {
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         top.setBackground(UiUtils.C_CARD_BG);
 
-        // Header: Logo / Tiêu đề + Nút + tạo nhóm nhanh
+        // Header: tiêu đề và nút tạo nhóm nhanh
         JPanel titleBar = new JPanel(new BorderLayout());
         titleBar.setBackground(UiUtils.C_CARD_BG);
-        titleBar.setBorder(new EmptyBorder(14, 16, 10, 16));
-
-        JPanel brandPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        brandPanel.setOpaque(false);
-
-        JLabel iconLbl = new JLabel(UiIcon.CHAT); // 💬
-        iconLbl.setFont(new Font("Segoe UI", Font.PLAIN, 18));
-        iconLbl.setForeground(UiUtils.C_PRIMARY);
+        titleBar.setBorder(new EmptyBorder(16, 16, 10, 16));
 
         JLabel titleLbl = new JLabel("Tin nhắn");
-        titleLbl.setFont(UiUtils.F_TITLE_LG);
+        titleLbl.setFont(UiUtils.F_TITLE_XL);
         titleLbl.setForeground(UiUtils.C_TEXT_PRIMARY);
-
-        brandPanel.add(iconLbl);
-        brandPanel.add(titleLbl);
-        titleBar.add(brandPanel, BorderLayout.WEST);
+        titleBar.add(titleLbl, BorderLayout.WEST);
 
         // Nút tròn tạo nhóm (+)
         UiUtils.RoundedButton addBtn = new UiUtils.RoundedButton(
-                "+", UiUtils.C_PRIMARY, Color.WHITE, 14);
-        addBtn.setBorder(BorderFactory.createEmptyBorder());
-        addBtn.setPreferredSize(new Dimension(30, 30));
-        addBtn.setFont(new Font("Segoe UI", Font.BOLD, 16));
+                "+", UiUtils.C_PRIMARY, UiUtils.C_TEXT_PRIMARY, 14);
+        addBtn.setPreferredSize(new Dimension(32, 32));
+        addBtn.setFont(UiTheme.SEMIBOLD_FONT.deriveFont(16f));
         addBtn.setToolTipText("Tạo nhóm trò chuyện mới");
         addBtn.addActionListener(e -> {
-            if (listener != null)
-                listener.onCreateGroupRequested();
+            if (listener != null) listener.onCreateGroupRequested();
         });
         titleBar.add(addBtn, BorderLayout.EAST);
         top.add(titleBar);
@@ -102,26 +104,19 @@ public final class SidebarPanel extends JPanel {
         searchWrap.setBorder(new EmptyBorder(0, 14, 10, 14));
 
         searchField.setFont(UiUtils.F_SMALL);
-        searchField.setBgColor(UiUtils.C_SIDEBAR_LIGHT);
-        searchField.setPreferredSize(new Dimension(230, 34));
-        searchField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                applyFilter(searchField.getText().trim().toLowerCase());
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                applyFilter(searchField.getText().trim().toLowerCase());
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                applyFilter(searchField.getText().trim().toLowerCase());
-            }
-        });
-        searchWrap.add(searchField, BorderLayout.CENTER);
+        searchField.setBgColor(UiUtils.C_BEIGE_FIELD);
+        searchField.setPreferredSize(new Dimension(244, 36));
+        JLabel searchIcon = new JLabel(new AppIcons(AppIcons.Kind.SEARCH, 15, UiUtils.C_TEXT_MUTED));
+        searchIcon.setBorder(new EmptyBorder(0, 10, 0, 6));
+        JPanel searchRow = new JPanel(new BorderLayout()); searchRow.setOpaque(false);
+        searchRow.add(searchIcon, BorderLayout.WEST); searchRow.add(searchField, BorderLayout.CENTER);
+        searchWrap.add(searchRow, BorderLayout.CENTER);
         top.add(searchWrap);
+
+        filterTabs.setOpaque(false);
+        filterTabs.setBorder(new EmptyBorder(0,14,10,10));
+        refreshFilterTabs();
+        top.add(filterTabs);
 
         // Đường kẻ mờ phân tách
         JSeparator sep = new JSeparator();
@@ -133,6 +128,39 @@ public final class SidebarPanel extends JPanel {
         return top;
     }
 
+    private void refreshFilterTabs() {
+        filterTabs.removeAll();
+        addFilterTab("Tất cả", FilterMode.ALL);
+        addFilterTab("Bạn bè", FilterMode.FRIENDS);
+        addFilterTab("Nhóm", FilterMode.GROUPS);
+        filterTabs.revalidate(); filterTabs.repaint();
+    }
+
+    private void addFilterTab(String text, FilterMode mode) {
+        boolean active = filterMode == mode;
+        UiUtils.RoundedButton tab = new UiUtils.RoundedButton(text,
+                active ? UiUtils.C_SELECTED_BG : UiUtils.C_SIDEBAR_LIGHT,
+                active ? UiUtils.C_PRIMARY_TEXT : UiUtils.C_TEXT_MUTED, 999);
+        tab.setFont(UiUtils.F_SMALL); tab.setBorder(new EmptyBorder(5,10,5,10));
+        tab.addActionListener(e -> { filterMode=mode; refreshFilterTabs(); applyFilter(currentFilter()); });
+        filterTabs.add(tab);
+    }
+
+    private JPanel buildTrailingInfo(String time, int unread) {
+        JPanel trailing=new JPanel(); trailing.setOpaque(false); trailing.setLayout(new BoxLayout(trailing,BoxLayout.Y_AXIS));
+        if(time!=null&&!time.isBlank()) {
+            JLabel timeLabel=new JLabel(time); timeLabel.setFont(UiUtils.F_SMALL); timeLabel.setForeground(UiUtils.C_TEXT_MUTED);
+            timeLabel.setAlignmentX(Component.RIGHT_ALIGNMENT); trailing.add(timeLabel);
+        }
+        if(unread>0) {
+            JLabel badge=new JLabel(Integer.toString(unread),SwingConstants.CENTER); badge.setFont(UiUtils.F_SMALL_BOLD);
+            badge.setForeground(Color.WHITE); badge.setOpaque(true); badge.setBackground(UiUtils.C_PRIMARY_TEXT);
+            badge.setPreferredSize(new Dimension(18,18)); badge.setMinimumSize(new Dimension(18,18)); badge.setMaximumSize(new Dimension(18,18));
+            badge.setAlignmentX(Component.RIGHT_ALIGNMENT); trailing.add(Box.createVerticalStrut(4)); trailing.add(badge);
+        }
+        return trailing;
+    }
+
     // ── Vùng cuộn danh sách (Peers + Rooms) ────────────────────────
     private JScrollPane buildScrollableList() {
         JPanel container = new JPanel();
@@ -141,15 +169,11 @@ public final class SidebarPanel extends JPanel {
         container.setBorder(new EmptyBorder(6, 8, 6, 8));
 
         // Section: Tin nhắn trực tiếp
-        container.add(buildSectionHeader("TIN NHẮN TRỰC TIẾP"));
         peerListPanel.setLayout(new BoxLayout(peerListPanel, BoxLayout.Y_AXIS));
         peerListPanel.setBackground(UiUtils.C_CARD_BG);
         container.add(peerListPanel);
 
-        container.add(Box.createVerticalStrut(12));
-
-        // Section: Nhóm chat
-        container.add(buildSectionHeader("NHÓM TRÒ CHUYỆN"));
+        container.add(Box.createVerticalStrut(4));
         roomListPanel.setLayout(new BoxLayout(roomListPanel, BoxLayout.Y_AXIS));
         roomListPanel.setBackground(UiUtils.C_CARD_BG);
         container.add(roomListPanel);
@@ -166,51 +190,35 @@ public final class SidebarPanel extends JPanel {
         return scroll;
     }
 
-    private JPanel buildSectionHeader(String text) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        p.setBackground(UiUtils.C_CARD_BG);
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
-
-        JLabel l = new JLabel(text);
-        l.setFont(UiUtils.F_SMALL_BOLD);
-        l.setForeground(UiUtils.C_TEXT_MUTED);
-        p.add(l);
-        return p;
-    }
-
     // ── Item Peer (Chat 1-1) ──────────────────────────────────────
     private JPanel buildPeerItem(PeerInfo peer) {
         boolean isSelected = peer.equals(selectedItem);
-        boolean isOnline = true; // Danh sach nay chi gom cac peer dang ket noi.
+        boolean isOnline   = onlineIds.contains(peer.id());
 
         UiUtils.RoundedPanel item = new UiUtils.RoundedPanel(
                 UiUtils.ARC_SM,
                 isSelected ? UiUtils.C_SELECTED_BG : UiUtils.C_CARD_BG,
-                isSelected ? UiUtils.C_BORDER_FOCUS : null);
+                isSelected ? UiUtils.C_BORDER_FOCUS : null
+        );
         item.setLayout(new BorderLayout(10, 0));
         item.setBorder(new EmptyBorder(8, 8, 8, 8));
-        item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+        item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         // AvatarBadge tròn màu pastel + chấm tròn trạng thái
-        UiUtils.AvatarBadge avatar = new UiUtils.AvatarBadge(peer.username(), 38, false, isOnline, true);
+        UiUtils.AvatarBadge avatar = new UiUtils.AvatarBadge(peer.username(), 40, false, isOnline, true);
         item.add(avatar, BorderLayout.WEST);
 
         // Tên & trạng thái
-        JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 2));
-        textPanel.setOpaque(false);
-
         JLabel nameLbl = new JLabel(peer.username());
         nameLbl.setFont(UiUtils.F_BODY_BOLD);
-        nameLbl.setForeground(isSelected ? UiUtils.C_PRIMARY : UiUtils.C_TEXT_PRIMARY);
+        nameLbl.setForeground(isSelected ? UiUtils.C_PRIMARY_TEXT : UiUtils.C_TEXT_PRIMARY);
 
-        JLabel statusLbl = new JLabel(isOnline ? "Đang hoạt động" : "Ngoại tuyến");
-        statusLbl.setFont(UiUtils.F_SMALL);
-        statusLbl.setForeground(isOnline ? UiUtils.C_ONLINE : UiUtils.C_TEXT_MUTED);
-
-        textPanel.add(nameLbl);
-        textPanel.add(statusLbl);
-        item.add(textPanel, BorderLayout.CENTER);
+        JLabel preview = new JLabel("Chưa có tin nhắn"); preview.setFont(UiUtils.F_SMALL); preview.setForeground(UiUtils.C_TEXT_MUTED);
+        JPanel textStack = new JPanel(); textStack.setOpaque(false); textStack.setLayout(new BoxLayout(textStack,BoxLayout.Y_AXIS));
+        textStack.add(nameLbl); textStack.add(Box.createVerticalStrut(3)); textStack.add(preview);
+        item.add(textStack, BorderLayout.CENTER);
+        item.add(buildTrailingInfo("", 0), BorderLayout.EAST);
 
         // Hover & Click
         item.addMouseListener(new MouseAdapter() {
@@ -233,8 +241,7 @@ public final class SidebarPanel extends JPanel {
                 selectedItem = peer;
                 refreshPeerList(currentFilter());
                 refreshRoomList(currentFilter());
-                if (listener != null)
-                    listener.onPeerSelected(peer);
+                if (listener != null) listener.onPeerSelected(peer);
             }
         });
 
@@ -248,29 +255,25 @@ public final class SidebarPanel extends JPanel {
         UiUtils.RoundedPanel item = new UiUtils.RoundedPanel(
                 UiUtils.ARC_SM,
                 isSelected ? UiUtils.C_SELECTED_BG : UiUtils.C_CARD_BG,
-                isSelected ? UiUtils.C_BORDER_FOCUS : null);
+                isSelected ? UiUtils.C_BORDER_FOCUS : null
+        );
         item.setLayout(new BorderLayout(10, 0));
         item.setBorder(new EmptyBorder(8, 8, 8, 8));
-        item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+        item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        UiUtils.AvatarBadge avatar = new UiUtils.AvatarBadge(room.name(), 38, true, false, false);
+        UiUtils.AvatarBadge avatar = new UiUtils.AvatarBadge(room.name(), 40, true, false, false);
         item.add(avatar, BorderLayout.WEST);
-
-        JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 2));
-        textPanel.setOpaque(false);
 
         JLabel nameLbl = new JLabel(room.name());
         nameLbl.setFont(UiUtils.F_BODY_BOLD);
-        nameLbl.setForeground(isSelected ? UiUtils.C_PRIMARY : UiUtils.C_TEXT_PRIMARY);
+        nameLbl.setForeground(isSelected ? UiUtils.C_PRIMARY_TEXT : UiUtils.C_TEXT_PRIMARY);
 
-        JLabel subLbl = new JLabel("Nhóm chat");
-        subLbl.setFont(UiUtils.F_SMALL);
-        subLbl.setForeground(UiUtils.C_TEXT_MUTED);
-
-        textPanel.add(nameLbl);
-        textPanel.add(subLbl);
-        item.add(textPanel, BorderLayout.CENTER);
+        JPanel textStack = new JPanel(); textStack.setOpaque(false); textStack.setLayout(new BoxLayout(textStack,BoxLayout.Y_AXIS));
+        JLabel preview = new JLabel("Nhóm trò chuyện"); preview.setFont(UiUtils.F_SMALL); preview.setForeground(UiUtils.C_TEXT_MUTED);
+        textStack.add(nameLbl); textStack.add(Box.createVerticalStrut(3)); textStack.add(preview);
+        item.add(textStack, BorderLayout.CENTER);
+        item.add(buildTrailingInfo("", 0), BorderLayout.EAST);
 
         item.addMouseListener(new MouseAdapter() {
             @Override
@@ -292,44 +295,11 @@ public final class SidebarPanel extends JPanel {
                 selectedItem = room;
                 refreshPeerList(currentFilter());
                 refreshRoomList(currentFilter());
-                if (listener != null)
-                    listener.onRoomSelected(room);
+                if (listener != null) listener.onRoomSelected(room);
             }
         });
 
         return item;
-    }
-
-    // ── Bottom Toolbar: Nút Lịch sử & Nút Tạo nhóm ───────────────
-    private JPanel buildBottomToolbar() {
-        JPanel bar = new JPanel(new GridLayout(1, 2, 8, 0));
-        bar.setBackground(UiUtils.C_CARD_BG);
-        bar.setBorder(BorderFactory.createCompoundBorder(
-                new MatteBorder(1, 0, 0, 0, UiUtils.C_BORDER),
-                new EmptyBorder(10, 12, 10, 12)));
-
-        UiUtils.RoundedButton historyBtn = new UiUtils.RoundedButton(
-                "Lịch sử", UiUtils.C_SIDEBAR_LIGHT, UiUtils.C_TEXT_PRIMARY, UiUtils.ARC_SM);
-        historyBtn.setIcon(UiIcon.HISTORY);
-        historyBtn.setBorder(BorderFactory.createEmptyBorder(6,8,6,8));
-        historyBtn.addActionListener(e -> {
-            selectedItem = null;
-            refreshPeerList(currentFilter());
-            refreshRoomList(currentFilter());
-            if (listener != null)
-                listener.onHistoryRequested();
-        });
-
-        UiUtils.RoundedButton groupBtn = new UiUtils.RoundedButton(
-                "+ Tạo nhóm", UiUtils.C_PRIMARY_LIGHT, UiUtils.C_PRIMARY, UiUtils.ARC_SM);
-        groupBtn.addActionListener(e -> {
-            if (listener != null)
-                listener.onCreateGroupRequested();
-        });
-
-        bar.add(historyBtn);
-        bar.add(groupBtn);
-        return bar;
     }
 
     // ── Public API ────────────────────────────────────────────────
@@ -338,21 +308,25 @@ public final class SidebarPanel extends JPanel {
         refreshPeerList(currentFilter());
     }
 
+    /** Đánh dấu peer đang online (kết nối TCP/P2P thành công) để vẽ chấm xanh. */
+    public void setOnlineIds(java.util.Set<String> ids) {
+        this.onlineIds = ids == null ? java.util.Collections.emptySet() : ids;
+        refreshPeerList(currentFilter());
+    }
+
     public void setRooms(List<RoomInfo> rooms) {
         this.allRooms = new ArrayList<>(rooms);
         refreshRoomList(currentFilter());
     }
 
-    public void selectRoom(RoomInfo room) {
-        selectedItem = room;
-        refreshPeerList(currentFilter());
-        refreshRoomList(currentFilter());
+    public PeerInfo findPeer(String id) {
+        for (PeerInfo peer : allPeers) if (peer.id().equals(id)) return peer;
+        return null;
     }
 
-    public void selectPeer(PeerInfo peer) {
-        selectedItem = peer;
-        refreshPeerList(currentFilter());
-        refreshRoomList(currentFilter());
+    /** Chuyển sidebar sang bộ lọc nhóm (dùng khi chọn đích "Nhóm" trên NavigationRail). */
+    public void showGroups() {
+        filterMode=FilterMode.GROUPS; refreshFilterTabs(); applyFilter(currentFilter());
     }
 
     // ── Filter logic ──────────────────────────────────────────────
@@ -368,15 +342,14 @@ public final class SidebarPanel extends JPanel {
     private void refreshPeerList(String filter) {
         peerListPanel.removeAll();
         boolean any = false;
-        for (PeerInfo p : allPeers) {
+        if (filterMode != FilterMode.GROUPS) for (PeerInfo p : allPeers) {
             if (filter.isEmpty() || p.username().toLowerCase().contains(filter)) {
                 peerListPanel.add(buildPeerItem(p));
                 peerListPanel.add(Box.createVerticalStrut(4));
                 any = true;
             }
         }
-        if (!any)
-            peerListPanel.add(buildEmptyHint("Chưa có liên hệ nào"));
+        if (!any && filterMode != FilterMode.GROUPS) peerListPanel.add(buildEmptyHint("Chưa có liên hệ nào"));
         peerListPanel.revalidate();
         peerListPanel.repaint();
     }
@@ -384,15 +357,14 @@ public final class SidebarPanel extends JPanel {
     private void refreshRoomList(String filter) {
         roomListPanel.removeAll();
         boolean any = false;
-        for (RoomInfo r : allRooms) {
+        if (filterMode != FilterMode.FRIENDS) for (RoomInfo r : allRooms) {
             if (filter.isEmpty() || r.name().toLowerCase().contains(filter)) {
                 roomListPanel.add(buildRoomItem(r));
                 roomListPanel.add(Box.createVerticalStrut(4));
                 any = true;
             }
         }
-        if (!any)
-            roomListPanel.add(buildEmptyHint("Chưa có nhóm nào"));
+        if (!any && filterMode != FilterMode.FRIENDS) roomListPanel.add(buildEmptyHint("Chưa có nhóm nào"));
         roomListPanel.revalidate();
         roomListPanel.repaint();
     }
@@ -408,24 +380,16 @@ public final class SidebarPanel extends JPanel {
 
     // ── Thin scroll bar UI cho giao diện sáng ─────────────────────
     private static final class ThinScrollBarUI extends javax.swing.plaf.basic.BasicScrollBarUI {
-        private static final Color THUMB = new Color(0x94, 0xA3, 0xB8, 140);
+        private static final Color THUMB = new Color(0x8D, 0xB4, 0xD2, 140);
         private static final Color TRACK = Color.WHITE;
 
-        @Override
-        protected void configureScrollBarColors() {
+        @Override protected void configureScrollBarColors() {
             thumbColor = THUMB;
             trackColor = TRACK;
         }
 
-        @Override
-        protected JButton createDecreaseButton(int o) {
-            return zeroButton();
-        }
-
-        @Override
-        protected JButton createIncreaseButton(int o) {
-            return zeroButton();
-        }
+        @Override protected JButton createDecreaseButton(int o) { return zeroButton(); }
+        @Override protected JButton createIncreaseButton(int o) { return zeroButton(); }
 
         private static JButton zeroButton() {
             JButton b = new JButton();
@@ -436,8 +400,7 @@ public final class SidebarPanel extends JPanel {
 
         @Override
         protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
-            if (r.isEmpty())
-                return;
+            if (r.isEmpty()) return;
             Graphics2D g2 = (Graphics2D) g.create();
             UiUtils.enableAntiAliasing(g2);
             g2.setColor(THUMB);

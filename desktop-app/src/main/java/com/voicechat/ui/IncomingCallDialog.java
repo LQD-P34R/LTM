@@ -3,39 +3,30 @@ package com.voicechat.ui;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 
 /**
- * VoiceLink IncomingCallDialog: Hộp thoại cuộc gọi đến dạng thẻ bo tròn hiện
- * đại,
+ * VoiceLink IncomingCallDialog: Hộp thoại cuộc gọi đến dạng thẻ bo tròn hiện đại,
  * loại bỏ hoàn toàn viền và thanh tiêu đề xám thô cứng của JDialog mặc định.
  */
 public final class IncomingCallDialog extends JDialog {
 
     public interface ResponseListener {
         void onAccepted();
-
         void onRejected();
     }
 
-    private final ResponseListener listener;
-    private boolean responded;
-
     public IncomingCallDialog(Frame owner, String callerName, ResponseListener listener) {
         super(owner, "Cuộc gọi đến", true);
-        this.listener = listener;
-        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosing(WindowEvent event) {
-                respond(false);
-            }
-        });
+        initUi(callerName, listener);
+    }
+
+    /** Dựng hộp thoại không viền: thẻ bo tròn đổ bóng + avatar sáng + 2 nút trả lời. */
+    private void initUi(String callerName, ResponseListener listener) {
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setUndecorated(true);
         setBackground(new Color(0, 0, 0, 0)); // Nền trong suốt để viền bo tròn phát huy tác dụng
         setSize(360, 320);
-        setLocationRelativeTo(owner);
+        setLocationRelativeTo(getOwner());
 
         // Khung thẻ bo góc hiện đại có đổ bóng nhẹ
         UiUtils.RoundedPanel card = new UiUtils.RoundedPanel(
@@ -72,30 +63,25 @@ public final class IncomingCallDialog extends JDialog {
         btnRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
 
         UiUtils.RoundedButton acceptBtn = new UiUtils.RoundedButton(
-                "✓  Chấp nhận", UiUtils.C_ONLINE, Color.WHITE, UiUtils.ARC_MD);
-        acceptBtn.addActionListener(e -> respond(true));
+                "Chấp nhận", UiUtils.C_ONLINE, UiUtils.C_TEXT_PRIMARY, UiUtils.ARC_MD);
+        acceptBtn.setIcon(new AppIcons(AppIcons.Kind.HEADSET, 16, UiUtils.C_TEXT_PRIMARY));
+        acceptBtn.addActionListener(e -> {
+            dispose();
+            if (listener != null) listener.onAccepted();
+        });
 
         UiUtils.RoundedButton rejectBtn = new UiUtils.RoundedButton(
-                "✕  Từ chối", UiUtils.C_DANGER, Color.WHITE, UiUtils.ARC_MD);
-        rejectBtn.addActionListener(e -> respond(false));
+                "Từ chối", UiUtils.C_DANGER, Color.WHITE, UiUtils.ARC_MD);
+        rejectBtn.setIcon(new AppIcons(AppIcons.Kind.HANGUP, 16, Color.WHITE));
+        rejectBtn.addActionListener(e -> {
+            dispose();
+            if (listener != null) listener.onRejected();
+        });
 
         btnRow.add(acceptBtn);
         btnRow.add(rejectBtn);
         card.add(btnRow);
 
         setContentPane(card);
-    }
-
-    private void respond(boolean accepted) {
-        if (responded)
-            return;
-        responded = true;
-        dispose();
-        if (listener != null) {
-            if (accepted)
-                listener.onAccepted();
-            else
-                listener.onRejected();
-        }
     }
 }
