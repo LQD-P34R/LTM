@@ -30,6 +30,8 @@ public final class DirectChatPanel extends JPanel {
     private String peerUsername;
     /** Vùng trò chuyện dùng chung: bản tin + ô soạn tin. */
     private ChatConversationView conversation;
+    private boolean connected;
+    private boolean sending;
 
     public DirectChatPanel(PeerInfo peer, String localUserId, ActionCallback callback) {
         initUi(peer, localUserId, callback);
@@ -114,11 +116,13 @@ public final class DirectChatPanel extends JPanel {
      * (xanh C_ONLINE khi kết nối, xám khi ngắt) và dòng phụ đề dưới tên.
      */
     public void setConnected(boolean online) {
+        connected = online;
         if (statusLbl != null) {
             statusLbl.setText((online ? "Đang hoạt động" : "Trạng thái chưa rõ") + "  •  @" + peerUsername);
             statusLbl.setForeground(online ? UiUtils.C_ONLINE : UiUtils.C_TEXT_MUTED);
         }
         if (avatar != null) avatar.setOnline(online);
+        conversation.setInputEnabled(connected && !sending);
     }
 
     // ── API gửi/nhận (được ChatFrame gọi trên EDT) ────────────────
@@ -134,13 +138,17 @@ public final class DirectChatPanel extends JPanel {
     }
 
     /**
-     * Tạm khóa/mở việc gửi (đang chờ mạng). Hiện là stub giữ nguyên hành vi:
-     * phần nối tiếp sẽ gọi xuống ô soạn tin khi luồng gửi được hoàn thiện.
+     * Tạm khóa/mở việc gửi khi đang chờ phản hồi mạng.
      */
     public void setSending(boolean sending) {
+        this.sending = sending;
+        conversation.setInputEnabled(connected && !sending);
     }
 
-    /** Khôi phục bản nháp tin nhắn gửi thất bại vào ô soạn tin. Stub giữ nguyên hành vi. */
+    /** Khôi phục bản nháp tin nhắn gửi thất bại vào ô soạn tin. */
     public void restoreFailedMessage(String text) {
+        setSending(false);
+        conversation.restoreDraft(text);
+        if (connected) conversation.requestInputFocus();
     }
 }

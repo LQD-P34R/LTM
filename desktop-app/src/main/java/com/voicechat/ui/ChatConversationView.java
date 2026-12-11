@@ -28,6 +28,7 @@ public final class ChatConversationView extends JPanel {
     private final JPanel messageStack = new MessageViewportPanel();
     /** Người dùng local — xác định bong bóng "của tôi" bên phải, của người khác bên trái. */
     private final String localUserId;
+    private final InputComposer composer;
     private JScrollPane scrollPane;
     /** Ngày gần nhất đã vẽ badge — dùng chèn badge ngày mới khi đổi ngày. */
     private LocalDate lastRenderedDate;
@@ -38,6 +39,7 @@ public final class ChatConversationView extends JPanel {
      */
     public ChatConversationView(String localUserId, InputComposer.SendListener onSend) {
         this.localUserId = localUserId;
+        composer = new InputComposer(onSend);
         initUi(onSend);
     }
 
@@ -48,7 +50,7 @@ public final class ChatConversationView extends JPanel {
         setOpaque(true);
 
         add(buildTranscript(), BorderLayout.CENTER);
-        add(new InputComposer(onSend), BorderLayout.SOUTH);
+        add(composer, BorderLayout.SOUTH);
     }
 
     /** Vùng cuộn tin nhắn: nền kem, không viền, cuộn dọc mượt 16px/lần. */
@@ -94,6 +96,12 @@ public final class ChatConversationView extends JPanel {
         messageContainer.repaint();
         scrollToBottom();
     }
+
+    public void setInputEnabled(boolean enabled) { composer.setInputEnabled(enabled); }
+
+    public void restoreDraft(String text) { composer.restoreDraft(text); }
+
+    public void requestInputFocus() { composer.requestInputFocus(); }
 
     /** Vẽ một hàng: badge ngày (nếu đổi ngày) + bong bóng + khoảng cách 8px. */
     private void appendRow(ChatMessage msg) {
@@ -242,7 +250,9 @@ final class InputComposer extends JPanel {
         send.setContentAreaFilled(false);
         send.setBorderPainted(false);
         send.setFocusPainted(false);
-        send.setToolTipText("Gửi tin nhắn");
+        send.setToolTipText("Gửi tin nhắn (Enter)");
+        send.addActionListener(e -> handleSend());
+        sendButton = send;
         return send;
     }
 
@@ -267,6 +277,7 @@ final class InputComposer extends JPanel {
 
     /** Gửi tin (bỏ qua rỗng), xóa ô và giữ focus để gõ tiếp. */
     private void handleSend() {
+        if (!inputField.isEnabled() || !sendButton.isEnabled()) return;
         String text = inputField.getText().trim();
         if (text.isEmpty()) return;
         if (sendListener != null) sendListener.onSend(text);
@@ -279,6 +290,20 @@ final class InputComposer extends JPanel {
 
     /** Đặt nội dung cho ô nhập (dùng khi khôi phục bản nháp). */
     public void setText(String text) { inputField.setText(text == null ? "" : text); }
+
+    public void setInputEnabled(boolean enabled) {
+        inputField.setEnabled(enabled);
+        sendButton.setEnabled(enabled);
+    }
+
+    private JButton sendButton;
+
+    public void restoreDraft(String text) {
+        if (inputField.getText().isEmpty()) setText(text);
+    }
+
+    public void requestInputFocus() { inputField.requestFocusInWindow(); }
+
 }
 
 /**
